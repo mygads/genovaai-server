@@ -82,15 +82,12 @@ export async function verifyActiveAccessToken(token: string): Promise<TokenPaylo
       expiresAt: { gt: new Date() },
       user: { isActive: true },
     },
-    select: { id: true, user: {select:{role:true,email:true}} },
+    select: { id: true, lastUsed:true,user: {select:{role:true,email:true}} },
   });
 
   if (!session) return null;
 
-  await prisma.userSession.update({
-    where: { id: tokenPayload.sessionId },
-    data: { lastUsed: new Date() },
-  });
+  if(Date.now()-session.lastUsed.getTime()>60000)await prisma.userSession.updateMany({where:{id:tokenPayload.sessionId,isActive:true,lastUsed:{lt:new Date(Date.now()-60000)}},data:{lastUsed:new Date()}});
 
   return {...tokenPayload,role:session.user.role,email:session.user.email};
 }

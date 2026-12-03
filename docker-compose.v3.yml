@@ -21,14 +21,14 @@ services:
       retries: 10
     networks: [private]
   web:
-    image: genova-v3:staging
+    image: genova-v3-web:staging
     restart: unless-stopped
     cpus: 0.75
     mem_limit: 1280m
     memswap_limit: 1280m
     pids_limit: 150
     init: true
-    command: ["node",".next/standalone/server.js"]
+    command: ["node","server.js"]
     environment:
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=850
@@ -61,7 +61,7 @@ services:
       edge:
         aliases: [genova-v3-web]
   agent:
-    image: genova-v3:staging
+    image: genova-v3-worker:staging
     restart: unless-stopped
     cpus: 0.85
     mem_limit: 1280m
@@ -82,7 +82,7 @@ services:
         condition: service_healthy
     networks: [private]
   document:
-    image: genova-v3:staging
+    image: genova-v3-worker:staging
     restart: unless-stopped
     cpus: 0.85
     mem_limit: 1536m

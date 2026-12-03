@@ -505,6 +505,7 @@ model V3Session {
   jobs V3Job[]
   @@unique([userId,id])
   @@index([userId,updatedAt])
+  @@index([userId,archivedAt,updatedAt],map:"V3Session_archive_idx")
 }
 
 model V3Document {
@@ -571,6 +572,8 @@ model V3Request {
   model String
   status String @default("queued")
   stage String @default("queued")
+  deadlineAt DateTime?
+  llmAttempts Int @default(0)
   answer Json?
   errorCode String?
   createdAt DateTime @default(now())
@@ -597,6 +600,15 @@ model V3Job {
   @@unique([kind,resourceId])
   @@index([kind,state,runAt])
   @@index([userId,state])
+}
+
+model V3AdminEvent {
+ id String @id @default(cuid())
+ actorId String
+ targetId String
+ action String
+ createdAt DateTime @default(now())
+ @@index([createdAt])
 }
 
 model V3RateLimit {

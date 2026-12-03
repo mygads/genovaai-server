@@ -4,6 +4,9 @@ import {providerInput,normalizeBase,models,probe,seal,unseal} from './provider';
 import {detectDocument,MAX_UPLOAD} from './documents';
 import {signIn,refresh,signOut} from './auth';
 import {prisma} from '@/lib/prisma';
+import {archivedSessions,restoreSession,purgeSession,usage,pagination} from './lifecycle';
+import {adminOverview,adminUsers,adminEvents,changeAccountStatus} from './administration';
+import {boundedBytes} from './bounded-body';
 
 const sessionInput=z.object({name:z.string().trim().min(1).max(100),knowledgeMode:z.enum(['knowledge_first','knowledge_only']).default('knowledge_first')});
 const sessionPatch=sessionInput.partial();
@@ -35,6 +38,7 @@ export async function handle(req:Request,path:string[]){
       const data=await prisma.user.findUnique({where:{id:userId},select:{id:true,name:true,email:true,role:true}});
       return result(data);
     }
+    if(root==='usage'&&method==='GET')return result(await usage(userId));
     if(root==='provider'){
       if(!id&&method==='GET')return result(await tenant(userId,tx=>tx.v3Provider.findUnique({where:{userId},select:providerSelect})));
       if(id==='models'&&method==='POST'){
@@ -54,6 +58,26 @@ export async function handle(req:Request,path:string[]){
         await probe(p,p.vision);
         return result(await tenant(userId,async tx=>{await lockTenant(tx,userId);return tx.v3Provider.upsert({where:{userId},create:{userId,baseUrl:p.baseUrl,apiKeyCipher:seal(userId,p.apiKey),model:p.model,vision:p.vision,testedAt:new Date()},update:{baseUrl:p.baseUrl,apiKeyCipher:seal(userId,p.apiKey),model:p.model,vision:p.vision,testedAt:new Date(),revision:{increment:1}},select:providerSelect});}));
       }
+      if(id==='models-saved'&&method==='POST'){
+        await tenant(userId,tx=>limit(tx,userId,'provider_models',6));
+        const p=await tenant(userId,tx=>tx.v3Provider.findUnique({where:{userId}}));
+        if(!p)throw new AppError('PROVIDER_NOT_CONFIGURED',409);
+        return result(await models({baseUrl:p.baseUrl,apiKey:unseal(userId,p.apiKeyCipher),model:p.model}));
+      }
+      if((id==='test-model'&&method==='POST')||(id==='model'&&method==='PUT')){
+        const input=z.object({model:z.string().trim().min(1).max(200),vision:z.boolean().default(false)}).parse(await readJson(req,4096));
+        await tenant(userId,tx=>limit(tx,userId,'provider_test',6));
+        const p=await tenant(userId,tx=>tx.v3Provider.findUnique({where:{userId}}));
+        if(!p)throw new AppError('PROVIDER_NOT_CONFIGURED',409);
+        const report=await probe({baseUrl:p.baseUrl,apiKey:unseal(userId,p.apiKeyCipher),model:input.model},input.vision);
+        if(id==='test-model')return result(report);
+        return result(await tenant(userId,async tx=>{
+          await lockTenant(tx,userId);
+          const updated=await tx.v3Provider.updateMany({where:{userId,revision:p.revision},data:{model:input.model,vision:input.vision,revision:{increment:1},testedAt:new Date()}});
+          if(!updated.count)throw new AppError('PROVIDER_CHANGED',409);
+          return tx.v3Provider.findUnique({where:{userId},select:providerSelect});
+        }));
+      }
       if(id==='test-saved'&&method==='POST'){
         await tenant(userId,tx=>limit(tx,userId,'provider_test',6));
         const p=await tenant(userId,tx=>tx.v3Provider.findUnique({where:{userId}}));
@@ -66,6 +90,9 @@ export async function handle(req:Request,path:string[]){
       }
     }
     if(root==='sessions'){
+      if(id==='archived'&&method==='GET')return result(await archivedSessions(userId,req));
+      if(id&&resource==='restore'&&method==='POST')return result(await restoreSession(userId,id));
+      if(id&&resource==='purge'&&method==='DELETE'){const p=z.object({confirmName:z.string().max(100)}).parse(await readJson(req,4096));return result(await purgeSession(userId,id,p.confirmName));}
       if(!id&&method==='GET')return result(await tenant(userId,tx=>tx.v3Session.findMany({where:{userId,archivedAt:null},orderBy:{updatedAt:'desc'},take:100,select:{id:true,name:true,knowledgeMode:true,knowledgeRevision:true,updatedAt:true,_count:{select:{documents:true,requests:true}}}})));
       if(!id&&method==='POST'){
         const input=sessionInput.parse(await readJson(req,4096));
@@ -82,6 +109,7 @@ export async function handle(req:Request,path:string[]){
           await lockTenant(tx,userId);await session(tx,userId,id);
           await tx.v3Job.updateMany({where:{userId,sessionId:id,state:{in:['queued','running']}},data:{state:'cancelled',leaseToken:null,leaseUntil:null}});
           await tx.v3Request.updateMany({where:{userId,sessionId:id,status:{in:['queued','running']}},data:{status:'cancelled',stage:'cancelled',imageData:null}});
+          await tx.v3Document.updateMany({where:{userId,sessionId:id,status:{in:['queued','processing']}},data:{status:'failed',errorCode:'SESSION_ARCHIVED'}});
           await tx.v3Session.update({where:{userId_id:{userId,id}},data:{archivedAt:new Date(),knowledgeRevision:{increment:1}}});
         });return result({});
       }
@@ -91,7 +119,8 @@ export async function handle(req:Request,path:string[]){
           const length=Number(req.headers.get('content-length'));
           if(!length||length>MAX_UPLOAD+65536)throw new AppError('DOCUMENT_SIZE_LIMIT',413);
           await tenant(userId,async tx=>{await session(tx,userId,id);await limit(tx,userId,'upload',10);});
-          const form=await req.formData(),file=form.get('file');
+          const raw=await boundedBytes(req,MAX_UPLOAD+65536);
+          const form=await new Request(req.url,{method:'POST',headers:{'Content-Type':req.headers.get('content-type')||''},body:new Uint8Array(raw)}).formData(),file=form.get('file');
           if(!(file instanceof File))throw new AppError('FILE_REQUIRED');
           if(file.size>MAX_UPLOAD)throw new AppError('DOCUMENT_SIZE_LIMIT',413);
           const buffer=Buffer.from(await file.arrayBuffer()),name=file.name.replace(/[\x00-\x1f\x7f/\\]/g,'_').slice(0,200),mime=detectDocument(name,buffer),sha256=hash(buffer);
@@ -137,11 +166,11 @@ export async function handle(req:Request,path:string[]){
             const skill=await tx.v3Skill.findFirst({where:{id:resourceId,userId,sessionId:id},select:{id:true,name:true,description:true,markdown:true,version:true,section:{select:{locator:true,document:{select:{id:true,name:true}}}}}});
             if(!skill)throw new AppError('SKILL_NOT_FOUND',404);return skill;
           }
-          return tx.v3Skill.findMany({where:{userId,sessionId:id},select:{id:true,name:true,description:true,version:true,section:{select:{locator:true,document:{select:{id:true,name:true}}}}},take:500});
+          return tx.v3Skill.findMany({where:{userId,sessionId:id},select:{id:true,name:true,description:true,version:true,section:{select:{locator:true,document:{select:{id:true,name:true}}}}},orderBy:{id:'asc'},...pagination(req,100,500)});
         }));
       }
       if(resource==='requests'){
-        if(!resourceId&&method==='GET')return result(await tenant(userId,async tx=>{await session(tx,userId,id);return tx.v3Request.findMany({where:{userId,sessionId:id},select:requestSelect,orderBy:{createdAt:'desc'},take:50});}));
+        if(!resourceId&&method==='GET')return result(await tenant(userId,async tx=>{await session(tx,userId,id);return tx.v3Request.findMany({where:{userId,sessionId:id},select:requestSelect,orderBy:[{createdAt:'desc'},{id:'desc'}],...pagination(req,50,100)});}));
         if(!resourceId&&method==='POST'){
           const input=askInput.parse(await readJson(req)),inputHash=hash(JSON.stringify({sessionId:id,question:input.question,imageData:input.imageData||null,mode:input.mode}));
           return result(await tenant(userId,async tx=>{
@@ -170,11 +199,11 @@ export async function handle(req:Request,path:string[]){
         }
       }
     }
-    if(root==='admin'&&id==='overview'&&method==='GET'){
-      if(!['admin','super_admin'].includes(actor.role))throw new AppError('FORBIDDEN',403);
-      // Non-tenant account metrics only: no credentials, prompts, documents, or answer content.
-      const [users,active]=await Promise.all([prisma.user.count(),prisma.user.count({where:{isActive:true}})]);
-      return result({users,active});
+    if(root==='admin'){
+      if(id==='overview'&&method==='GET')return result(await adminOverview(actor));
+      if(id==='users'&&method==='GET'&&!resource)return result(await adminUsers(actor,req));
+      if(id==='events'&&method==='GET')return result(await adminEvents(actor,req));
+      if(id==='users'&&resource&&resourceId==='status'&&method==='PATCH')return result(await changeAccountStatus(actor,resource,await readJson(req,4096)));
     }
     throw new AppError('NOT_FOUND',404);
   }catch(error){return failure(error);}

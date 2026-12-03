@@ -4,7 +4,7 @@ import {prisma} from '@/lib/prisma';
 import {verifyActiveAccessToken} from '@/lib/auth-genovaai';
 
 export class AppError extends Error {
-  constructor(public code:string,public status=400,public retryable=false){super(code);}
+  constructor(public code:string,public status=400,public retryable=false,public retryAfterMs?:number){super(code);}
 }
 export const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
 export type Tx=Prisma.TransactionClient;

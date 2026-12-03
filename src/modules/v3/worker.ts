@@ -4,6 +4,7 @@ import {PrismaClient,Prisma} from '@/generated/prisma';
 import {AppError,tenant,lockTenant,type Tx} from './core';
 import {extract,compileSkill} from './documents';
 import {runRequest} from './agent';
+import {consumeCall,ensureRunning,EXECUTION_MS,MAX_MODEL_CALLS,retryDelay} from './execution';
 
 type Job={id:string;userId:string;sessionId:string;kind:string;resourceId:string;attempts:number;leaseToken:string};
 const leaseMs=180000;
@@ -40,7 +41,7 @@ async function finish(client:PrismaClient,job:Job,answer?:Prisma.InputJsonValue)
       const session=await tx.v3Session.findFirst({where:{id:job.sessionId,userId:job.userId,archivedAt:null}});
       const provider=await tx.v3Provider.findUnique({where:{userId:job.userId}});
       if(!request||!session||session.knowledgeRevision!==request.knowledgeRevision||provider?.revision!==request.providerRevision)throw new AppError('CONTEXT_CHANGED',409);
-      await tx.v3Request.updateMany({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId},data:{status:'completed',stage:'completed',answer,imageData:null,errorCode:null}});
+      await tx.v3Request.updateMany({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId},data:{status:'completed',stage:'completed',answer:typeof answer==='object'&&!Array.isArray(answer)?{...answer,llmCalls:request.llmAttempts}:answer,imageData:null,errorCode:null}});
     }
     await tx.v3Job.update({where:{id:job.id},data:{state:'completed',leaseUntil:null,leaseToken:null}});
   });
@@ -71,10 +72,36 @@ async function fail(client:PrismaClient,job:Job,error:unknown){
   if(code==='JOB_LEASE_LOST')return;
   const retry=error instanceof AppError&&error.retryable&&job.attempts<3;
   try{await fenced(client,job,async tx=>{
-    await tx.v3Job.update({where:{id:job.id},data:{state:retry?'queued':'failed',runAt:new Date(Date.now()+Math.min(30000,2000*2**job.attempts)),leaseUntil:null,leaseToken:null}});
-    if(job.kind==='agent')await tx.v3Request.updateMany({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId},data:{status:retry?'queued':'failed',stage:retry?'retrying':'failed',errorCode:code,...(!retry?{imageData:null}:{})}});
-    else await tx.v3Document.updateMany({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId},data:{status:retry?'queued':'failed',errorCode:code}});
+    const wait=retryDelay(job.attempts,error instanceof AppError?error.retryAfterMs:undefined);
+    const request=job.kind==='agent'?await tx.v3Request.findFirst({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId},select:{deadlineAt:true,llmAttempts:true}}):null;
+    const again=retry&&(!request||(request.llmAttempts<MAX_MODEL_CALLS&&(!request.deadlineAt||request.deadlineAt.getTime()>Date.now()+wait)));
+    await tx.v3Job.update({where:{id:job.id},data:{state:again?'queued':'failed',runAt:new Date(Date.now()+wait),leaseUntil:null,leaseToken:null}});
+    if(job.kind==='agent')await tx.v3Request.updateMany({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId},data:{status:again?'queued':'failed',stage:again?'retrying':'failed',errorCode:code,...(!again?{imageData:null}:{})}});
+    else await tx.v3Document.updateMany({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId},data:{status:again?'queued':'failed',errorCode:code}});
   });}catch(e){if(!(e instanceof AppError&&e.code==='JOB_LEASE_LOST'))throw e;}
+}
+async function executeAgent(client:PrismaClient,job:Job){
+ const deadline=await fenced(client,job,async tx=>{
+  const r=await tx.v3Request.findFirst({where:{id:job.resourceId,userId:job.userId,sessionId:job.sessionId,status:{in:['queued','running']}}});
+  if(!r)throw new AppError('JOB_LEASE_LOST',409);
+  if(r.llmAttempts>=MAX_MODEL_CALLS)throw new AppError('MODEL_BUDGET_EXHAUSTED',409);
+  const deadlineAt=r.deadlineAt||new Date(Date.now()+EXECUTION_MS);
+  if(deadlineAt.getTime()<=Date.now())throw new AppError('REQUEST_DEADLINE_EXCEEDED',409);
+  await tx.v3Request.update({where:{id:r.id},data:{status:'running',deadlineAt}});
+  return deadlineAt;
+ });
+ const controller=new AbortController(),signal=controller.signal;
+ const timer=setTimeout(()=>controller.abort(new AppError('REQUEST_DEADLINE_EXCEEDED',409)),Math.max(0,deadline.getTime()-Date.now()));
+ let checking=false;
+ const monitor=setInterval(()=>{if(checking||signal.aborted)return;checking=true;
+  void Promise.all([client.v3Job.findFirst({where:{id:job.id,state:'running',leaseToken:job.leaseToken,leaseUntil:{gt:new Date()}},select:{id:true}}),client.user.findFirst({where:{id:job.userId,isActive:true},select:{id:true}})])
+    .then(([j,u])=>{if(!j)controller.abort(new AppError('JOB_LEASE_LOST',409));else if(!u)controller.abort(new AppError('ACCOUNT_DISABLED',403));})
+    .catch(()=>controller.abort(new AppError('WORKER_DATABASE_UNAVAILABLE',503,true))).finally(()=>checking=false);
+ },1000);
+ try{
+  const answer=await runRequest(client,job.userId,job.sessionId,job.resourceId,async s=>{ensureRunning(signal);await stage(client,job,s);},{signal,beforeCall:()=>consumeCall(client,job.userId,job.sessionId,job.resourceId,signal)});
+  ensureRunning(signal);await finish(client,job,answer);
+ }finally{clearInterval(monitor);clearTimeout(timer);}
 }
 export async function processOne(client:PrismaClient,kind:'agent'|'document'){
   const job=await claim(client,kind);if(!job)return false;
@@ -82,7 +109,7 @@ export async function processOne(client:PrismaClient,kind:'agent'|'document'){
     if(job.attempts>3)throw new AppError('RETRY_BUDGET_EXHAUSTED',409);
     const user=await client.user.findFirst({where:{id:job.userId,isActive:true},select:{id:true}});if(!user)throw new AppError('ACCOUNT_DISABLED',403);
     if(kind==='document')await document(client,job);
-    else {const answer=await runRequest(client,job.userId,job.sessionId,job.resourceId,s=>stage(client,job,s));await finish(client,job,answer);}
+    else await executeAgent(client,job);
   }catch(e){await fail(client,job,e);}
   return true;
 }

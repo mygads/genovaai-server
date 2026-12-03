@@ -89,9 +89,12 @@ export async function extract(name:string,buffer:Buffer):Promise<Section[]>{
 }
 export function compileSkill(section:Section,documentName:string,sourceId:string){
   const name=section.title.slice(0,100)||'Study material';
-  const keywords=[...new Set(section.text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[])].slice(0,18);
-  const description='Study reference for '+name+' ('+documentName+'; '+section.locator+')';
+  const stop=new Set(['yang','dengan','untuk','dalam','dari','pada','adalah','atau','sebagai','juga','this','that','with','from','have','which','their','there','about','will']);
+  const words=(section.title+' '+section.title+' '+section.text).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[];
+  const counts=new Map<string,number>();for(const w of words)if(!stop.has(w))counts.set(w,(counts.get(w)||0)+1);
+  const keywords=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,18).map(([w])=>w);
+  const description=('Study reference for '+name+' ('+documentName+'; '+section.locator+'). Topics: '+keywords.slice(0,8).join(', ')).slice(0,1000);
   // JSON-quoted YAML scalar values prevent injected front matter.
-  const metadata=['---','name: '+JSON.stringify(name),'description: '+JSON.stringify(description),'version: 1','source_id: '+JSON.stringify(sourceId),'keywords: '+JSON.stringify(keywords),'---'].join('\n');
-  return {name,description,markdown:metadata+'\n\n# Source material\n\n'+section.text};
+  const metadata=['---','name: '+JSON.stringify(name),'description: '+JSON.stringify(description),'version: 2','source_id: '+JSON.stringify(sourceId),'keywords: '+JSON.stringify(keywords),'---'].join('\n');
+  return {name,description,version:2,markdown:metadata+'\n\n# Source material\n\n'+section.text};
 }

@@ -12,11 +12,11 @@ function origin(req:Request){
   const expected=process.env.GENOVA_WEB_ORIGIN||new URL(req.url).origin;
   if(req.headers.get('origin')!==expected)throw new AppError('ORIGIN_DENIED',403);
 }
-function throttle(key:string){
+function throttle(key:string,maximum=8){
   const now=Date.now();
   if(attempts.size>10000){for(const [k,v] of attempts){if(v.until<now)attempts.delete(k);}if(attempts.size>10000)throw new AppError('RATE_LIMITED',429);}
   const item=attempts.get(key);
-  if(item&&item.until>now){if(item.count>=8)throw new AppError('RATE_LIMITED',429);item.count++;}
+  if(item&&item.until>now){if(item.count>=maximum)throw new AppError('RATE_LIMITED',429);item.count++;}
   else attempts.set(key,{count:1,until:now+60000});
 }
 const cookies=(r:NextResponse,accessToken:string,refreshToken:string)=>{
@@ -29,7 +29,7 @@ export async function signIn(req:Request,body:unknown){
   const input=credentials.parse(body);
   if(input.client==='web')origin(req);
   const email=input.email.trim().toLowerCase();
-  throttle(hash('login:'+email));
+  throttle(hash('login:global'),120);throttle(hash('login:'+email));
   const user=await prisma.user.findUnique({where:{email},select:{id:true,email:true,name:true,role:true,isActive:true,emailVerified:true,password:true}});
   if(!user||!user.isActive||!(await comparePassword(input.password,user.password)))throw new AppError('INVALID_CREDENTIALS',401);
   if(!user.emailVerified)throw new AppError('EMAIL_NOT_VERIFIED',403);
