@@ -10,7 +10,7 @@ import {tenant} from '../src/modules/v3/core';
 import {processOne} from '../src/modules/v3/worker';
 import {retrieve} from '../src/modules/v3/agent';
 const url=process.env.DATABASE_URL||'',ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_WORKER_DATABASE_URL||'';
-if(!url.includes('genova_v3_runtime')||!ownerUrl.includes('127.0.0.1')||!workerUrl.includes('genova_v3_worker')||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Integration tests require isolated local V3 database');
+if(!url.includes('genova_v3_runtime')||!((ownerUrl.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(ownerUrl).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(ownerUrl).pathname)))||!workerUrl.includes('genova_v3_worker')||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Integration tests require isolated local V3 database');
 const owner=new PrismaClient({datasourceUrl:ownerUrl}),worker=new PrismaClient({datasourceUrl:workerUrl});
 const suffix=randomUUID(),password='Local-Test-Only-Password-321';
 let a:string,b:string,admin:string,aid:string,bid:string,s1:string,s2:string,sb:string,doc1:string,requestId:string;
