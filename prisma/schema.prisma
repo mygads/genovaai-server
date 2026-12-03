@@ -23,6 +23,7 @@ model User {
   // Email verification
   emailVerified          DateTime?
   emailVerificationToken String?   @unique
+  emailVerificationExpires DateTime?
   
   // Phone verification
   phoneVerified          DateTime?

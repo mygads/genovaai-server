@@ -22,6 +22,8 @@ export class EmailService {
     return process.env.BREVO_API_KEY || process.env.BREVO_API_KEYS || '';
   }
 
+  static configured() { return Boolean(this.apiKey()); }
+
   static verificationUrl(token: string) {
     return `${this.appUrl()}/verify-email?token=${encodeURIComponent(token)}`;
   }
@@ -33,12 +35,12 @@ export class EmailService {
   static async send(payload: EmailPayload) {
     const apiKey = this.apiKey();
     if (!apiKey) {
-      console.warn('Brevo API key is not configured; email skipped:', payload.subject);
-      return;
+      throw new Error('EMAIL_DELIVERY_UNAVAILABLE');
     }
 
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
+      signal: AbortSignal.timeout(15000),
       headers: {
         accept: 'application/json',
         'api-key': apiKey,
@@ -54,8 +56,7 @@ export class EmailService {
     });
 
     if (!response.ok) {
-      const message = await response.text().catch(() => 'Failed to send email');
-      throw new Error(`Brevo email failed: ${message}`);
+      throw new Error('EMAIL_DELIVERY_FAILED');
     }
   }
 

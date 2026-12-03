@@ -41,7 +41,7 @@ export async function models(p:Provider){
   const data=await call(p,'/models');
   return z.object({data:z.array(z.object({id:z.string().max(200)})).max(10000)}).parse(data).data.map(({id})=>({id}));
 }
-export async function complete(p:Provider,messages:Message[],kind:'test'|'solve'|'verify',maxTokens=1500){
+export async function complete(p:Provider,messages:Message[],kind:'test'|'solve'|'verify',maxTokens=2500){
   if(mock(normalizeBase(p.baseUrl))){
     if(p.apiKey!=='mock-test-key')throw new AppError('PROVIDER_AUTH_FAILED',502);
     if(kind==='test')return 'OK';
@@ -58,8 +58,8 @@ export async function complete(p:Provider,messages:Message[],kind:'test'|'solve'
 }
 const tinyPng='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8l8AAAAASUVORK5CYII=';
 export async function probe(p:Provider,vision=false){
-  const answer=await complete(p,[{role:'user',content:'Reply only with OK.'}],'test',128);
+  const answer=await complete(p,[{role:'user',content:'Reply only with OK.'}],'test',256);
   if(answer.trim().toUpperCase()!=='OK')throw new AppError('PROVIDER_TEST_UNEXPECTED',502);
-  if(vision){const result=await complete(p,[{role:'user',content:[{type:'text',text:'Reply only with OK.'},{type:'image_url',image_url:{url:tinyPng}}]}],'test',16);if(result.trim().toUpperCase()!=='OK')throw new AppError('VISION_TEST_FAILED',502);}
+  if(vision){const result=await complete(p,[{role:'user',content:[{type:'text',text:'Reply only with OK.'},{type:'image_url',image_url:{url:tinyPng}}]}],'test',256);if(result.trim().toUpperCase()!=='OK')throw new AppError('VISION_TEST_FAILED',502);}
   return {text:true,vision,model:p.model};
 }

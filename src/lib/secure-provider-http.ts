@@ -30,7 +30,7 @@ export async function secureProviderFetch(value: string, init: {method?:string; 
       res.on('error',reject);
       res.on('end',()=>resolve(new Response([204,205,304].includes(res.statusCode||0)?null:Buffer.concat(chunks),{status:res.statusCode||502,headers:{'content-type':String(res.headers['content-type']||'application/json'),'retry-after':String(res.headers['retry-after']||'')}})));
     });
-    const timer=setTimeout(()=>req.destroy(new Error('Provider request timeout')),30000);
+    const timer=setTimeout(()=>req.destroy(new Error('Provider request timeout')),45000);
     req.on('error',reject);req.on('close',()=>clearTimeout(timer));
     req.end(init.body);
   });

@@ -37,7 +37,7 @@ EOF
 # The temporary test container replaces the agent resource allocation; web and document remain up.
 dc stop agent
 stopped=1
-run(){ docker run --rm --cpus=0.85 --memory=1280m --memory-swap=1280m --pids-limit=240 --network "$network" --env-file "$file" -v "$PWD/tests:/app/tests:ro" genova-v3:staging "$@"; }
+run(){ docker run --rm --cpus=0.85 --memory=1280m --memory-swap=1280m --pids-limit=240 --network "$network" --env-file "$file" -v "$PWD/tests:/app/tests:ro" "${GENOVA_TEST_IMAGE:-genova-v3:staging}" "$@"; }
 run sh -c 'DATABASE_URL="$MIGRATION_DATABASE_URL" npm run prisma:migrate:deploy'
 dc exec -T db psql -v ON_ERROR_STOP=1 -U genova_v3 -d "$db" <<'SQL'
 GRANT USAGE ON SCHEMA public TO genova_v3_runtime,genova_v3_worker;

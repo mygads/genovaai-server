@@ -25,7 +25,7 @@ async function claim(client:PrismaClient,kind:string):Promise<Job|null>{
 async function fenced<T>(client:PrismaClient,job:Job,fn:(tx:Tx)=>Promise<T>){
   return tenant(job.userId,async tx=>{
     await lockTenant(tx,job.userId);
-    const own=await tx.v3Job.updateMany({where:{id:job.id,state:'running',leaseToken:job.leaseToken,leaseUntil:{gt:new Date()}},data:{updatedAt:new Date()}});
+    const own=await tx.v3Job.updateMany({where:{id:job.id,state:'running',leaseToken:job.leaseToken,leaseUntil:{gt:new Date()}},data:{updatedAt:new Date(),leaseUntil:new Date(Date.now()+leaseMs)}});
     if(own.count!==1)throw new AppError('JOB_LEASE_LOST',409);
     return fn(tx);
   },client);

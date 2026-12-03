@@ -62,5 +62,9 @@
   },
   "prisma": {
     "seed": "tsx prisma/seed-genovaai.ts"
+  },
+  "overrides": {
+    "deepmerge-ts": "8.0.2",
+    "effect": "3.22.1"
   }
 }
