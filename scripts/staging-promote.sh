@@ -44,6 +44,7 @@ dc run --rm --no-deps setup
 dc up -d --force-recreate --wait web agent document
 curl --fail --silent --max-time 15 http://127.0.0.1:18090/api/health
 echo
+test "$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18090/api/v3/sessions)" = 401
 dc ps
 trap - ERR
 echo "STAGING PROMOTION SUCCEEDED"
