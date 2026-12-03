@@ -44,4 +44,6 @@ The regression runner temporarily replaces the agent worker with a resource-capp
 
 Enter an API base URL, provider key and chosen model in AI Provider; select Fetch models, then Test & save. A successful real inference is required before the provider is active. Example base URL: https://ai.sumopod.com/v1. No real API key is shipped in source, image, or shared test accounts.
 
-Staging is not a production-readiness claim. Remaining gates: real provider model capability and accuracy evaluation, email verification/reset delivery with configured Brevo credentials, dependency advisory remediation (Prisma toolchain), broader security review, and production historical data migration and reconciliation. Old payment/provider-pool tables and legacy source remain for migration preservation; legacy API paths are disabled by the V3 runtime. No hidden answer indicators or automatic submission are implemented.
+Staging is not a production-readiness claim. Remaining gates: real provider model capability and accuracy evaluation, email verification/reset delivery with configured Brevo credentials, independent security/load review, broader security review, and production historical data migration and reconciliation. Old payment/provider-pool tables and legacy source remain for migration preservation; legacy API paths are disabled by the V3 runtime. No hidden answer indicators or automatic submission are implemented.
+
+See UAT-STAGING.md and ARCHITECTURE-AUDIT.md for verified evidence and remaining release gates.

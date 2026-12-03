@@ -1,32 +1,38 @@
 # GenovaAI V3 staging UAT — 4 December 2026 (WIB)
 
-Environment: Ubuntu home-server-genfity, Docker Compose project genova-v3-staging, PostgreSQL 16 with isolated database and non-owner runtime and worker roles, public HTTPS at https://genova.genfity.my.id/workspace. No production database or main branch changes.
+Environment: Ubuntu home-server-genfity, Docker Compose project genova-v3-staging, PostgreSQL 16, separate database/runtime/worker roles, public HTTPS at https://genova.genfity.my.id/workspace. Manual staging only; original production database and deployment were not modified.
 
-## Verified results
+## Verified results on the latest runtime candidate bdcf79d
 
 | Suite | Result | Evidence |
 | --- | --- | --- |
-| Final Linux automated regression (disposable DB, mock provider) | 23/23 pass | ~/genova-v3-staging/uat-regression.log |
-| Real staging HTTP API and database, three roles/accounts | 38/38 pass | ~/genova-v3-staging/uat-local.log |
-| Chromium web and MV3 extension via public HTTPS | 14/14 pass | .genova-v3/staging-browser.log and test-results/staging-public/ |
-| Real HTTPS document worker, six formats including scanned PDF | 18/18 pass | .genova-v3/staging-formats.log |
-| Prior local mock browser/extension workflow | 9/9 pass | test-results/v3-browser/ |
-| Backend and extension build | pass | ~/genova-v3-staging/build.log and local extension release/ |
-| Cloudflare route and public health | pass, HTTPS 200 | Cloudflare route added successfully and curl health |
-| Docker resource limits | verified 3 CPU / 5120 MiB | docker inspect |
+| Windows automated regression, real PostgreSQL local test DB and mock provider | 28/28 pass | .genova-v3/final-regression.log |
+| Linux automated regression, disposable PostgreSQL database and mock provider | 28/28 pass | ~/genova-v3-staging/uat-candidate.log |
+| Staging HTTP API, three accounts/roles | 38/38 pass | ~/genova-v3-staging/uat-final-http.log |
+| Chromium dashboard and MV3 extension via public HTTPS | 14/14 pass | .genova-v3/staging-browser-final.log and test-results/staging-public/ |
+| New public account screens and security negative paths | 7/7 pass | .genova-v3/staging-account-browser.log |
+| Real HTTPS document processing, six formats | 18/18 pass | .genova-v3/staging-formats-final.log |
+| Build backend candidate and extension | pass | ~/genova-v3-candidate/build-retry.log and extension build/release |
+| npm audit, full dependency tree | 0 findings in both repos | npm audit output |
+| Migration, backup catalog verification, manual promotion and HTTPS health | pass | ~/genova-v3-staging/promote.log |
+| Docker caps and runtime after UAT | 3 CPU / 5120 MiB; all 4 running, 0 restart and 0 OOM | docker inspect and stats |
 
-The checks overlap and are not a count of unique independent requirements. Mock results establish application behavior, not real AI answer accuracy. OCR was tested against synthetic English and Indonesian source text in scanned PDFs. A test-runner thread-limit failure when adding a second process inside a running constrained worker was resolved by using an isolated resource-capped regression container and actual upload UAT. No worker OOM or unexpected restart was observed during the document format tests.
+Windows and Linux suites overlap, as do UAT assertions: do not add them as independent test coverage. Previous local 9-scenario mock browser test was not rerun in this cycle. Live model accuracy and real email delivery are not established by these results.
 
-## Open release gates
+## Additional measurements
 
-- Real Sumopod API key could not be submitted through the assistant's tool safety checks. User must enter a fresh key in AI Provider and run model discovery/inference tests. No actual model was configured or live model accuracy claimed.
-- Real screenshot-to-answer workflow on a text-only model and vision accuracy require the live BYOK test. Local OCR and PDF scan pipeline are verified.
-- Public self-registration and password-reset delivery need a configured email provider; staging uses pre-provisioned verified accounts.
-- Four high advisories remain in the Prisma CLI dependency chain. No forced breaking major upgrade was applied. Do not treat staging as security-certified.
-- Skills use deterministic sections and metadata + full-text retrieval, not a completed semantic/hybrid benchmark. Representative answer-quality evaluation remains.
-- Legacy routes are disabled by V3, but historical tables and source remain for migration safety; no production data was migrated.
-- CI/CD removed from V3 branch only; manual staging deployment. Production promotion requires separate review.
+- Retrieval benchmark on 16 synthetic knowledge sections and 32 bilingual questions: top-1 31/32 (96.875%), recall@5 32/32 (100%), MRR@5 0.984. Query time for all 32 in the Linux regression was 155ms; Windows 1187ms. Small fixture with source-word overlap, not an independent representative corpus.
+- Linux mock workload: 32/32 completed across 8 tenants, 4 workers, recovered expired lease; 944ms processing interval. Windows same test 4645ms. Not production AI throughput or end-user latency.
+- Idle post-UAT snapshot: web 90.23MiB, agent 170.6MiB, document 303.4MiB, PostgreSQL 76.5MiB (approximately 641MiB combined, not peak).
+- Account tests cover hashed/expiring/one-time tokens, concurrent reset, session revocation, unconfigured/failed email, origin checks; browser validates missing email config explicitly. Actual SMTP/Brevo delivery untested.
+- Screenshot OCR request with text-only mock provider completes and clears bytes; invalid image safely fails. Browser capture with real model and vision accuracy remain untested.
+
+Initial Linux build failed with npm ECONNRESET and retry succeeded. Account-browser initial selector matched both Next route announcer and application alert; selector was scoped and all seven checks passed on rerun. Prisma security overrides were tested by migrations, typecheck, build and regression. No automatic production deploy is enabled.
+
+## Remaining release gates
+
+See ARCHITECTURE-AUDIT.md for prioritized findings and acceptance tests. No live BYOK credential in staging; model tests remain blocked until user configures key through UI. Actual Brevo delivery requires a configured sender and private credential. Further representative semantic/retrieval and answer evaluation, full scale/load and security assessment, legacy data reconciliation and production promotion remain open. A verified backup catalog is not a restore test.
 
 ## Rollback
 
-Stop only the staging project using docker compose -f docker-compose.v3.yml down (no -v). Remove only the genova.genfity.my.id Cloudflare route if needed. Preserve the staging DB volume and private credentials. Do not modify other projects or routes.
+Before promotion the database dump was written with mode 0600 and catalog validated, and previous image retained as genova-v3:rollback-20261203-231505. Use the documented staging-promote.sh process for future updates. Rollback preserves additive migrations and restores the previous image/Compose file; restore a backup only after separate verification and approval. Do not alter other Docker projects, tunnel routes or production data.
