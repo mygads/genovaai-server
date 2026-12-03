@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {hashRefreshToken} from '@/lib/auth-genovaai';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { 
@@ -93,7 +95,7 @@ export async function POST(request: NextRequest) {
     const tempSession = await prisma.userSession.create({
       data: {
         userId: user.id,
-        token: 'temp', // Temporary, will be updated
+        token: randomUUID(), // Temporary, will be updated
         deviceInfo,
         ipAddress: ip,
         userAgent,
@@ -116,7 +118,7 @@ export async function POST(request: NextRequest) {
     // Update session with actual refresh token
     await prisma.userSession.update({
       where: { id: tempSession.id },
-      data: { token: refreshToken },
+      data: { token: hashRefreshToken(refreshToken) },
     });
     
     // Return success response

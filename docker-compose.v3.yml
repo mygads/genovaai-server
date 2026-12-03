@@ -1,0 +1,116 @@
+name: genova-v3-staging
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    cpus: 0.55
+    mem_limit: 1024m
+    memswap_limit: 1024m
+    pids_limit: 150
+    environment:
+      POSTGRES_DB: genova_v3
+      POSTGRES_USER: genova_v3
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?required}
+    command: ["postgres","-c","shared_buffers=192MB","-c","max_connections=50","-c","work_mem=4MB","-c","maintenance_work_mem=48MB"]
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U genova_v3 -d genova_v3"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+    networks: [private]
+  web:
+    image: genova-v3:staging
+    restart: unless-stopped
+    cpus: 0.75
+    mem_limit: 1280m
+    memswap_limit: 1280m
+    pids_limit: 150
+    init: true
+    command: ["node",".next/standalone/server.js"]
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=850
+      PORT: "8090"
+      HOSTNAME: "0.0.0.0"
+      DATABASE_URL: ${V3_RUNTIME_DATABASE_URL:?required}
+      JWT_SECRET: ${JWT_SECRET:?required}
+      REFRESH_SECRET: ${REFRESH_SECRET:?required}
+      CUSTOMER_CREDENTIAL_ENCRYPTION_KEY: ${CUSTOMER_CREDENTIAL_ENCRYPTION_KEY:?required}
+      GENOVA_WEB_ORIGIN: https://genova.genfity.my.id
+      NEXT_PUBLIC_APP_URL: https://genova.genfity.my.id
+      GENOVA_V3_ENABLED: "1"
+      GENOVA_MOCK_PROVIDER: "0"
+      GENOVA_STAGING: "1"
+    ports:
+      - "127.0.0.1:18090:8090"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8090/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      private: {}
+      edge:
+        aliases: [genova-v3-web]
+  agent:
+    image: genova-v3:staging
+    restart: unless-stopped
+    cpus: 0.85
+    mem_limit: 1280m
+    memswap_limit: 1280m
+    pids_limit: 120
+    init: true
+    environment: &worker-env
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=700
+      DATABASE_URL: ${V3_WORKER_DATABASE_URL:?required}
+      V3_WORKER_DATABASE_URL: ${V3_WORKER_DATABASE_URL:?required}
+      CUSTOMER_CREDENTIAL_ENCRYPTION_KEY: ${CUSTOMER_CREDENTIAL_ENCRYPTION_KEY:?required}
+      GENOVA_V3_ENABLED: "1"
+      GENOVA_MOCK_PROVIDER: "0"
+    command: ["npm","run","worker:agent"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [private]
+  document:
+    image: genova-v3:staging
+    restart: unless-stopped
+    cpus: 0.85
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    pids_limit: 120
+    init: true
+    environment:
+      <<: *worker-env
+      NODE_OPTIONS: --max-old-space-size=900
+    command: ["npm","run","worker:document"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [private]
+  setup:
+    image: genova-v3:staging
+    profiles: [setup]
+    cpus: 1
+    mem_limit: 1536m
+    environment:
+      DATABASE_URL: ${MIGRATION_DATABASE_URL:?required}
+      GENOVA_V3_ENABLED: "1"
+      NODE_ENV: production
+    volumes:
+      - ./private/accounts.json:/run/genova/accounts.json:ro
+    command: ["npm","run","prisma:migrate:deploy"]
+    networks: [private]
+volumes:
+  dbdata:
+networks:
+  private:
+  edge:
+    external: true
+    name: genfity-edge

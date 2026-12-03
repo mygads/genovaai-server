@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+node_modules
+.next
+uploads
+.genova-v3
+test-results
+*.tsbuildinfo
+npm-debug.log*
+
+private
+AGENTS.md

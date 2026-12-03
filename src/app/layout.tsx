@@ -1,16 +1,6 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://genova.genfity.com'),
@@ -18,7 +8,7 @@ export const metadata: Metadata = {
     default: "Genova AI - Asisten AI Pintar untuk Kuis, Belajar, Riset & Memahami Konsep Sulit",
     template: "%s | Genova AI"
   },
-  description: "Chrome Extension AI untuk belajar, riset, dan memahami konsep sulit dengan model OpenAI-compatible. Gunakan BYOK provider Anda sendiri atau saldo Genova untuk model berbayar.",
+  description: "Chrome Extension AI untuk belajar, riset, dan memahami konsep sulit dengan model OpenAI-compatible. Gunakan endpoint dan model AI Anda sendiri.",
   keywords: ["genovaai", "ai assistant indonesia", "chrome extension ai", "asisten belajar ai", "riset dengan ai", "pahami konsep sulit", "openai compatible", "byok ai", "ai research assistant", "homework helper", "study ai tool"],
   authors: [{ name: "PT Generation Infinity Indonesia", url: "https://genova.genfity.com" }],
   creator: "PT Generation Infinity Indonesia",
@@ -39,13 +29,13 @@ export const metadata: Metadata = {
     locale: 'id_ID',
     url: 'https://genova.genfity.com',
     title: 'Genova AI - Asisten AI untuk Kuis, Belajar & Riset',
-    description: 'Chrome Extension AI dengan BYOK OpenAI-compatible atau saldo Genova untuk model berbayar.',
+    description: 'Chrome Extension AI dengan BYOK OpenAI-compatible dengan endpoint Anda sendiri.',
     siteName: 'Genova AI',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Genova AI - Asisten AI untuk Kuis, Belajar & Riset',
-    description: 'Chrome Extension AI dengan BYOK OpenAI-compatible dan model berbayar dari saldo Genova.',
+    description: 'Chrome Extension AI dengan BYOK OpenAI-compatible dengan endpoint Anda sendiri.',
   },
   alternates: {
     canonical: 'https://genova.genfity.com',
@@ -61,7 +51,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className="antialiased"
       >
         {children}
       </body>

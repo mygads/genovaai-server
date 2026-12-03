@@ -1,0 +1,16 @@
+-- V3 isolation. Run migrations as owner, NOT the runtime role.
+-- genova_v3_worker is a separately provisioned non-owner login.
+CREATE INDEX "V3Section_search_idx" ON "V3Section" USING GIN (to_tsvector('simple', "title" || ' ' || "text"));
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['V3Provider','V3Session','V3Document','V3Section','V3Skill','V3Request','V3Job','V3RateLimit'] LOOP
+    EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE',t,t||'_user_fk');
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY',t);
+    EXECUTE format('CREATE POLICY tenant_isolation ON %I USING ("userId" = nullif(current_setting(''app.user_id'',true),'''')) WITH CHECK ("userId" = nullif(current_setting(''app.user_id'',true),''''))',t);
+  END LOOP;
+END $$;
+CREATE POLICY worker_queue_access ON "V3Job" USING (current_user = 'genova_v3_worker') WITH CHECK (current_user = 'genova_v3_worker');
+-- Existing raw refresh tokens must not continue to be accepted.
+UPDATE "UserSession" SET "isActive" = false WHERE length("token") <> 64;

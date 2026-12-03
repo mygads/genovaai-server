@@ -4,6 +4,14 @@ import { verifyProxyAccessToken } from './lib/proxy-auth';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (process.env.GENOVA_V3_ENABLED === '1') {
+    if (pathname.startsWith('/api/gateway') || pathname.startsWith('/api/customer/genovaai') || pathname.startsWith('/api/admin/genovaai') || pathname.startsWith('/api/payment') || /^\/api\/auth\/(login|refresh|logout|profile|change-password)(?:\/|$)/.test(pathname)) {
+      return NextResponse.json({success:false,error:{code:'LEGACY_API_DISABLED'}},{status:410});
+    }
+    if (pathname==='/' || pathname==='/login' || pathname.startsWith('/dashboard') || pathname.startsWith('/admin') || pathname.startsWith('/payment')) {
+      return NextResponse.redirect(new URL('/workspace',request.url));
+    }
+  }
   
   // Genova AI API routes protection
   if (pathname.startsWith('/api/gateway') || 
@@ -90,6 +98,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/', '/login', '/dashboard/:path*', '/admin/:path*', '/payment/:path*', '/api/payment/:path*', '/api/auth/:path*',
     '/api/gateway/:path*',
     '/api/customer/genovaai/:path*',
     '/api/admin/genovaai/:path*',

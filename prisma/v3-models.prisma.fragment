@@ -1,0 +1,128 @@
+
+// V3 additive schema. Legacy tables retained for controlled migration.
+model V3Provider {
+  userId String @id
+  baseUrl String
+  apiKeyCipher String
+  model String
+  revision Int @default(1)
+  vision Boolean @default(false)
+  testedAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+model V3Session {
+  id String @id @default(cuid())
+  userId String
+  name String
+  knowledgeMode String @default("knowledge_first")
+  knowledgeRevision Int @default(1)
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  documents V3Document[]
+  requests V3Request[]
+  jobs V3Job[]
+  @@unique([userId,id])
+  @@index([userId,updatedAt])
+}
+
+model V3Document {
+  id String @id @default(cuid())
+  userId String
+  sessionId String
+  name String
+  mime String
+  size Int
+  sha256 String
+  original Bytes
+  status String @default("queued")
+  errorCode String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  session V3Session @relation(fields:[userId,sessionId],references:[userId,id],onDelete:Cascade)
+  sections V3Section[]
+  @@unique([userId,sessionId,id])
+  @@unique([userId,sessionId,sha256])
+  @@index([userId,sessionId,status])
+}
+
+model V3Section {
+  id String @id @default(cuid())
+  userId String
+  sessionId String
+  documentId String
+  locator String
+  ordinal Int
+  title String
+  text String @db.Text
+  document V3Document @relation(fields:[userId,sessionId,documentId],references:[userId,sessionId,id],onDelete:Cascade)
+  skill V3Skill?
+  @@unique([userId,sessionId,id])
+  @@index([userId,sessionId,documentId])
+}
+
+model V3Skill {
+  id String @id @default(cuid())
+  userId String
+  sessionId String
+  sectionId String
+  name String
+  description String
+  markdown String @db.Text
+  version Int @default(1)
+  section V3Section @relation(fields:[userId,sessionId,sectionId],references:[userId,sessionId,id],onDelete:Cascade)
+  @@unique([userId,sessionId,sectionId])
+  @@index([userId,sessionId])
+}
+
+model V3Request {
+  id String @id @default(cuid())
+  userId String
+  sessionId String
+  idempotencyKey String
+  inputHash String
+  question String @db.Text
+  imageData String? @db.Text
+  mode String @default("auto")
+  knowledgeMode String
+  knowledgeRevision Int
+  providerRevision Int
+  model String
+  status String @default("queued")
+  stage String @default("queued")
+  answer Json?
+  errorCode String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  session V3Session @relation(fields:[userId,sessionId],references:[userId,id],onDelete:Cascade)
+  @@unique([userId,idempotencyKey])
+  @@index([userId,sessionId,createdAt])
+}
+
+model V3Job {
+  id String @id @default(cuid())
+  userId String
+  sessionId String
+  kind String
+  resourceId String
+  state String @default("queued")
+  attempts Int @default(0)
+  runAt DateTime @default(now())
+  leaseUntil DateTime?
+  leaseToken String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  session V3Session @relation(fields:[userId,sessionId],references:[userId,id],onDelete:Cascade)
+  @@unique([kind,resourceId])
+  @@index([kind,state,runAt])
+  @@index([userId,state])
+}
+
+model V3RateLimit {
+  userId String
+  operation String
+  windowStart DateTime
+  count Int @default(1)
+  @@id([userId,operation,windowStart])
+}

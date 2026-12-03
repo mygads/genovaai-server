@@ -1,3 +1,4 @@
+import {secureProviderFetch} from '../lib/secure-provider-http';
 import { CreditService } from './credit-service';
 import { FileUploadService } from './file-upload-service';
 import { PaidModelService } from './paid-model-service';
@@ -332,7 +333,7 @@ export class LLMGatewayService {
     let lastError = 'OpenAI-compatible provider error';
 
     for (const endpoint of ProviderCredentialService.endpointCandidates(baseUrl, '/chat/completions')) {
-      const response = await fetch(endpoint, {
+      const response = await secureProviderFetch(endpoint, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${params.apiKey}`,

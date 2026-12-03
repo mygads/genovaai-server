@@ -1,3 +1,4 @@
+import {createHash,randomUUID} from 'node:crypto';
 import 'dotenv/config';
 import { SignJWT, jwtVerify } from 'jose';
 import * as bcrypt from 'bcryptjs';
@@ -13,6 +14,8 @@ function getTokenSecret(name: 'JWT_SECRET' | 'REFRESH_SECRET'): Uint8Array {
   }
   return new TextEncoder().encode(value);
 }
+
+export function hashRefreshToken(token:string):string { return createHash("sha256").update(token).digest("hex"); }
 
 export interface TokenPayload {
   userId: string;
@@ -32,7 +35,7 @@ export async function generateAccessToken(payload: TokenPayload): Promise<string
   const token = await new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('7d')
+    .setExpirationTime(process.env.GENOVA_V3_ENABLED==='1'?'15m':'7d')
     .sign(getTokenSecret('JWT_SECRET'));
   
   return token;
@@ -45,6 +48,7 @@ export async function generateRefreshToken(payload: TokenPayload): Promise<strin
   const token = await new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
+    .setJti(randomUUID())
     .setExpirationTime('7d')
     .sign(getTokenSecret('REFRESH_SECRET'));
   
@@ -78,7 +82,7 @@ export async function verifyActiveAccessToken(token: string): Promise<TokenPaylo
       expiresAt: { gt: new Date() },
       user: { isActive: true },
     },
-    select: { id: true },
+    select: { id: true, user: {select:{role:true,email:true}} },
   });
 
   if (!session) return null;
@@ -88,7 +92,7 @@ export async function verifyActiveAccessToken(token: string): Promise<TokenPaylo
     data: { lastUsed: new Date() },
   });
 
-  return tokenPayload;
+  return {...tokenPayload,role:session.user.role,email:session.user.email};
 }
 
 /**
@@ -141,7 +145,7 @@ export async function createUserSession(
   const session = await prisma.userSession.create({
     data: {
       userId,
-      token,
+      token: hashRefreshToken(token),
       deviceInfo,
       ipAddress,
       userAgent,
@@ -162,7 +166,8 @@ export async function validateSession(sessionId: string, token: string): Promise
   const session = await prisma.userSession.findFirst({
     where: {
       id: sessionId,
-      token: token, // Must match the refresh token stored during login/register
+      token: hashRefreshToken(token),
+      user: {isActive:true},
       isActive: true,
       expiresAt: {
         gt: new Date(),

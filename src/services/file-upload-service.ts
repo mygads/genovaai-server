@@ -62,10 +62,9 @@ export class FileUploadService {
    */
   static async extractTextFromPDF(filePath: string): Promise<string> {
     try {
-      const pdfParse = (await import('pdf-parse')) as unknown as { default: (buffer: Buffer) => Promise<{ text: string }> };
-      const dataBuffer = await fs.readFile(filePath);
-      const data = await pdfParse.default(dataBuffer);
-      return data.text;
+      const { PDFParse } = await import('pdf-parse');
+      const parser = new PDFParse({data:await fs.readFile(filePath)});
+      try {return (await parser.getText()).text;} finally {await parser.destroy();}
     } catch (error) {
       console.error('PDF extraction error:', error);
       throw new Error('Failed to extract text from PDF');

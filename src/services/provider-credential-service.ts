@@ -1,3 +1,4 @@
+import {secureProviderFetch,providerUrl} from '../lib/secure-provider-http';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import type { Prisma } from '../generated/prisma';
@@ -49,7 +50,7 @@ export class ProviderCredentialService {
   }
 
   static encryptApiKey(apiKey: string): string {
-    if (this.isEncryptedApiKey(apiKey)) return apiKey;
+    if (this.isEncryptedApiKey(apiKey)) throw new Error("Invalid API key format");
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv('aes-256-gcm', this.getEncryptionKey(), iv);
     const ciphertext = Buffer.concat([cipher.update(apiKey, 'utf8'), cipher.final()]);
@@ -68,7 +69,7 @@ export class ProviderCredentialService {
   }
 
   static normalizeBaseUrl(baseUrl: string): string {
-    return baseUrl.trim().replace(/\/+$/, '');
+    return providerUrl(baseUrl.trim()).toString().replace(/\/+$/, '');
   }
 
   static maskApiKey(apiKey: string): string {
@@ -81,7 +82,7 @@ export class ProviderCredentialService {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
     const primary = `${normalizedBaseUrl}${normalizedPath}`;
     const withV1 = `${normalizedBaseUrl}/v1${normalizedPath}`;
-    return primary === withV1 ? [primary] : [primary, withV1];
+    return /\/v1$/.test(normalizedBaseUrl) ? [primary] : [primary, withV1];
   }
 
   static extractModelIds(models: unknown): string[] {
@@ -102,7 +103,7 @@ export class ProviderCredentialService {
     let lastError = 'Failed to fetch provider models';
 
     for (const endpoint of this.endpointCandidates(baseUrl, '/models')) {
-      const response = await fetch(endpoint, {
+      const response = await secureProviderFetch(endpoint, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${apiKey}`,
@@ -163,7 +164,7 @@ export class ProviderCredentialService {
     const models = await this.fetchModels(baseUrl, input.apiKey);
     const defaultModel = input.defaultModel && models.some((model) => model.id === input.defaultModel)
       ? input.defaultModel
-      : models[0]?.id || null;
+      : null;
 
     const provider = await prisma.customerLLMProvider.upsert({
       where: { userId },
