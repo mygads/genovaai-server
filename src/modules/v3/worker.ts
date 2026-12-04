@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import {randomUUID} from 'node:crypto';
 import {PrismaClient,Prisma} from '@/generated/prisma';
+import {boundedDatabaseUrl} from '@/lib/db-pool';
 import {AppError,tenant,lockTenant,type Tx} from './core';
 import {extract,compileSkill} from './documents';
 import {runRequest} from './agent';
@@ -116,7 +117,7 @@ export async function processOne(client:PrismaClient,kind:'agent'|'document'){
 async function main(){
   const url=process.env.V3_WORKER_DATABASE_URL;if(!url)throw new Error('V3_WORKER_DATABASE_URL required');
   const kind=process.argv[2];if(kind!=='agent'&&kind!=='document')throw new Error('Usage: worker.ts agent|document');
-  const client=new PrismaClient({datasourceUrl:url});
+  const client=new PrismaClient({datasourceUrl:boundedDatabaseUrl(url,4)});
   let stopping=false;process.on('SIGINT',()=>{stopping=true;});process.on('SIGTERM',()=>{stopping=true;});
   console.log('V3 worker started:',kind);
   let nextCleanup=0;

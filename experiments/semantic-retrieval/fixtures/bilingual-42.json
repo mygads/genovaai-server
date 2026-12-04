@@ -1,0 +1,338 @@
+[
+  [
+    "Idempotency",
+    "Retries with the same operation identity have one effective result, preventing duplicate charges.",
+    [
+      "bagaimana mencegah pembayaran dobel saat permintaan diulang",
+      "a retry should not charge twice"
+    ]
+  ],
+  [
+    "Deadlock",
+    "Transactions wait for locks held by one another in a cycle; a database aborts a victim.",
+    [
+      "dua transaksi macet karena saling menahan akses",
+      "cyclic lock dependencies"
+    ]
+  ],
+  [
+    "Optimistic concurrency",
+    "Compare the stored version with the previously read version before an update.",
+    [
+      "perubahan lama jangan menimpa revisi terbaru",
+      "compare version before editing records"
+    ]
+  ],
+  [
+    "Circuit breaker",
+    "Temporarily stop requests after persistent upstream failures and later permit a probe.",
+    [
+      "hentikan sementara akses ke layanan yang terus gagal",
+      "open a gate after consecutive failures"
+    ]
+  ],
+  [
+    "Database normalization",
+    "Relational decomposition reduces redundant values and insert update delete anomalies.",
+    [
+      "pecah tabel agar nilai sama tidak diulang",
+      "reduce repeated attributes and modification anomalies"
+    ]
+  ],
+  [
+    "Linear regression",
+    "Fit a straight-line relationship to predict continuous numerical outcomes.",
+    [
+      "taksir angka dengan hubungan garis lurus",
+      "predict a continuous dependent variable"
+    ]
+  ],
+  [
+    "Recall",
+    "Relevant retrieved documents divided by all relevant documents.",
+    [
+      "berapa bagian dari semua sumber tepat berhasil ditemukan",
+      "coverage of all relevant documents"
+    ]
+  ],
+  [
+    "Precision",
+    "Relevant retrieved documents divided by all retrieved documents.",
+    [
+      "berapa bagian hasil pencarian benar-benar sesuai",
+      "fraction of returned documents that are relevant"
+    ]
+  ],
+  [
+    "Exponential backoff",
+    "Retry delays increase geometrically; jitter avoids synchronized traffic.",
+    [
+      "jeda percobaan ulang bertambah secara eksponensial",
+      "spread retries after transient failures"
+    ]
+  ],
+  [
+    "Slowly changing dimension type 2",
+    "Insert a new row with surrogate key and validity interval to preserve attribute history.",
+    [
+      "simpan sejarah perubahan atribut dimensi dalam baris baru",
+      "keep historical attribute versions with validity dates"
+    ]
+  ],
+  [
+    "Row-level security",
+    "Database policies restrict accessible rows according to tenant identity.",
+    [
+      "batasi baris basis data berdasarkan pemilik akun",
+      "prevent tenants reading other owners' rows"
+    ]
+  ],
+  [
+    "Decision tree entropy",
+    "Information gain measures how much a split reduces class impurity.",
+    [
+      "pilih pemisahan yang menurunkan ketidakmurnian kelas",
+      "measure reduction of class impurity"
+    ]
+  ],
+  [
+    "Write-ahead logging",
+    "Persist transaction logs before modified pages for crash recovery.",
+    [
+      "catat perubahan sebelum halaman data agar pulih setelah mati mendadak",
+      "record changes before flushing pages"
+    ]
+  ],
+  [
+    "Net profit margin",
+    "Net profit divided by revenue, expressed as a percentage.",
+    [
+      "persentase laba bersih dibanding pendapatan",
+      "share of sales remaining after all expenses"
+    ]
+  ],
+  [
+    "Gross profit margin",
+    "Gross profit divided by revenue before other operating costs.",
+    [
+      "rasio laba kotor terhadap penjualan",
+      "share remaining after cost of goods sold"
+    ]
+  ],
+  [
+    "Fact table",
+    "Numeric measures, foreign keys and grain of each measured event.",
+    [
+      "tempat simpan ukuran penjualan dan relasi dimensi",
+      "measurements and dimension references"
+    ]
+  ],
+  [
+    "Dimension table",
+    "Descriptive attributes for filtering and grouping fact records.",
+    [
+      "atribut penjelas untuk mengelompokkan transaksi",
+      "descriptions used for filtering measures"
+    ]
+  ],
+  [
+    "Star schema",
+    "A central fact table joins directly to denormalized dimensions.",
+    [
+      "tabel pusat terhubung langsung ke tabel atribut",
+      "central measures table with direct dimension joins"
+    ]
+  ],
+  [
+    "Snowflake schema",
+    "Normalized dimensions are split into several related tables.",
+    [
+      "tabel dimensi dipecah menjadi hierarki relasi",
+      "normalized dimensions with extra joins"
+    ]
+  ],
+  [
+    "OLAP roll-up",
+    "Aggregate fine observations into coarser hierarchy levels.",
+    [
+      "gabungkan nilai bulanan menjadi tahunan",
+      "summarize finer records at a higher level"
+    ]
+  ],
+  [
+    "OLAP drill-down",
+    "Navigate from a summary to finer-grained records.",
+    [
+      "dari ringkasan tahunan menuju rincian bulan",
+      "inspect finer granularity from aggregate"
+    ]
+  ],
+  [
+    "Database isolation",
+    "Concurrency isolation controls visibility of other transactions' changes.",
+    [
+      "atur keterlihatan perubahan transaksi bersamaan",
+      "visibility of concurrent transaction changes"
+    ]
+  ],
+  [
+    "B-tree index",
+    "Balanced ordered tree supports equality and range queries at a write cost.",
+    [
+      "percepat pencarian rentang dengan struktur terurut",
+      "ordered lookup of values within an interval"
+    ]
+  ],
+  [
+    "Password hashing",
+    "A salted one-way hash resists precomputed password attacks.",
+    [
+      "sandi disimpan secara satu arah dengan garam acak",
+      "irreversible salted credential digest"
+    ]
+  ],
+  [
+    "Network router",
+    "Forwards packets between IP networks.",
+    [
+      "perangkat meneruskan paket antar jaringan IP",
+      "connect different networks at layer three"
+    ]
+  ],
+  [
+    "Ethernet switch",
+    "Forwards frames in a local network using MAC addresses.",
+    [
+      "teruskan bingkai lokal berdasarkan alamat perangkat",
+      "local frame delivery using MAC addresses"
+    ]
+  ],
+  [
+    "Ultrasonic distance sensor",
+    "Measures distance using travel time of reflected sound waves.",
+    [
+      "ukur jarak dengan pantulan suara",
+      "echo travel time to estimate separation"
+    ]
+  ],
+  [
+    "Humidity sensor",
+    "Measures water vapor in surrounding air.",
+    [
+      "ukur kadar uap air di udara",
+      "detect relative moisture in air"
+    ]
+  ],
+  [
+    "Servo actuator",
+    "Controls angular shaft position using feedback.",
+    [
+      "gerakkan poros ke sudut yang ditentukan",
+      "actuator positioning a shaft at an angle"
+    ]
+  ],
+  [
+    "Cloud tunnel",
+    "An outbound tunnel exposes a private web service without inbound ports.",
+    [
+      "publikasikan layanan lokal tanpa membuka port masuk",
+      "outbound connection exposes internal service"
+    ]
+  ],
+  [
+    "Fotosintesis",
+    "Tumbuhan menggunakan cahaya karbon dioksida dan air untuk membentuk gula dan oksigen.",
+    [
+      "proses tumbuhan mengubah sinar menjadi makanan",
+      "plants use light to synthesize sugars"
+    ]
+  ],
+  [
+    "Respirasi sel",
+    "Sel memecah glukosa untuk menghasilkan energi ATP melalui metabolisme.",
+    [
+      "bagaimana sel memperoleh energi dari glukosa",
+      "cells break down glucose to generate ATP"
+    ]
+  ],
+  [
+    "Inflasi",
+    "Kenaikan tingkat harga barang dan jasa secara umum menurunkan daya beli uang.",
+    [
+      "uang mampu membeli lebih sedikit karena kenaikan harga",
+      "general rise in prices reduces purchasing power"
+    ]
+  ],
+  [
+    "Deflasi",
+    "Penurunan tingkat harga barang dan jasa secara umum dalam suatu periode.",
+    [
+      "harga umum mengalami penurunan berkelanjutan",
+      "sustained decline in general price level"
+    ]
+  ],
+  [
+    "Konduksi panas",
+    "Panas berpindah melalui kontak antar partikel tanpa perpindahan materi keseluruhan.",
+    [
+      "panas mengalir pada benda padat melalui kontak",
+      "thermal energy transfer by direct contact"
+    ]
+  ],
+  [
+    "Konveksi panas",
+    "Perpindahan panas melalui aliran fluida seperti cairan atau gas.",
+    [
+      "panas dipindahkan oleh gerakan cairan",
+      "heat transported by moving fluid"
+    ]
+  ],
+  [
+    "Hukum Ohm",
+    "Tegangan listrik sama dengan arus dikalikan hambatan.",
+    [
+      "hubungan beda potensial arus dan tahanan",
+      "voltage equals current times resistance"
+    ]
+  ],
+  [
+    "Hukum Newton kedua",
+    "Percepatan berbanding lurus dengan gaya bersih dan terbalik dengan massa.",
+    [
+      "gaya total menentukan percepatan sesuai massa",
+      "net force determines acceleration for a given mass"
+    ]
+  ],
+  [
+    "Median",
+    "Nilai tengah setelah data diurutkan; jika genap rata-rata dua nilai tengah.",
+    [
+      "pusat kumpulan data setelah diurutkan",
+      "middle observation in sorted data"
+    ]
+  ],
+  [
+    "Modus",
+    "Nilai dengan frekuensi kemunculan tertinggi.",
+    [
+      "angka yang paling sering muncul",
+      "most frequent observed value"
+    ]
+  ],
+  [
+    "Simpangan baku",
+    "Ukuran penyebaran di sekitar rata-rata, akar kuadrat varians.",
+    [
+      "ukur penyebaran nilai di sekitar rerata",
+      "square root of variance"
+    ]
+  ],
+  [
+    "Sampling acak",
+    "Sampel dipilih lewat mekanisme peluang yang diketahui untuk mengurangi bias seleksi.",
+    [
+      "pemilihan sampel melalui peluang bukan preferensi",
+      "probability based selection of observations"
+    ]
+  ]
+]

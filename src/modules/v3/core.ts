@@ -43,6 +43,8 @@ export function result(data:unknown,status=200){return Response.json({success:tr
 export function failure(error:unknown){
   if(error instanceof AppError)return Response.json({success:false,error:{code:error.code}},{status:error.status,headers:{'Cache-Control':'no-store'}});
   if(error instanceof Error&&error.name==='ZodError')return Response.json({success:false,error:{code:'INVALID_INPUT'}},{status:400,headers:{'Cache-Control':'no-store'}});
+  const dbCode=error&&typeof error==='object'&&'code' in error?String(error.code):'';
+  if(['P2024','P2037','P1001','P1017'].includes(dbCode))return Response.json({success:false,error:{code:'DATABASE_BUSY'}},{status:503,headers:{'Cache-Control':'no-store','Retry-After':'2'}});
   console.error('V3 unexpected error',error instanceof Error?error.name:'unknown');
-  return Response.json({success:false,error:{code:'INTERNAL_ERROR'}},{status:500});
+  return Response.json({success:false,error:{code:'INTERNAL_ERROR'}},{status:500,headers:{'Cache-Control':'no-store'}});
 }

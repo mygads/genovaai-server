@@ -12,6 +12,7 @@ function getTokenSecret(name: 'JWT_SECRET' | 'REFRESH_SECRET'): Uint8Array {
     }
     return new TextEncoder().encode(`${name.toLowerCase()}-development-placeholder-min-32-chars`);
   }
+  if(process.env.NODE_ENV==='production'&&Buffer.byteLength(value,'utf8')<32)throw new Error(name+' is too short');
   return new TextEncoder().encode(value);
 }
 
@@ -29,13 +30,13 @@ export function isAdminRole(role?: string | null): boolean {
 }
 
 /**
- * Generate Access Token (long-lived: 7 days)
+ * Generate Access Token (15 minutes)
  */
 export async function generateAccessToken(payload: TokenPayload): Promise<string> {
   const token = await new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(process.env.GENOVA_V3_ENABLED==='1'?'15m':'7d')
+    .setExpirationTime('15m')
     .sign(getTokenSecret('JWT_SECRET'));
   
   return token;
@@ -60,12 +61,12 @@ export async function generateRefreshToken(payload: TokenPayload): Promise<strin
  */
 export async function verifyAccessToken(token: string): Promise<TokenPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getTokenSecret('JWT_SECRET'));
+    const { payload } = await jwtVerify(token, getTokenSecret('JWT_SECRET'),{algorithms:['HS256'],requiredClaims:['iat','exp']});
     const tokenPayload = payload as unknown as TokenPayload;
-    if (!tokenPayload.userId || !tokenPayload.sessionId) return null;
+    if (typeof tokenPayload.userId!=='string'||!tokenPayload.userId||typeof tokenPayload.sessionId!=='string'||!tokenPayload.sessionId) return null;
     return tokenPayload;
   } catch (error) {
-    console.error('Access token verification failed:', error);
+    // Invalid tokens are an expected negative path; never log credential material.
     return null;
   }
 }
@@ -97,10 +98,11 @@ export async function verifyActiveAccessToken(token: string): Promise<TokenPaylo
  */
 export async function verifyRefreshToken(token: string): Promise<TokenPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getTokenSecret('REFRESH_SECRET'));
+    const { payload } = await jwtVerify(token, getTokenSecret('REFRESH_SECRET'),{algorithms:['HS256'],requiredClaims:['iat','exp','jti']});
+    if(typeof payload.userId!=='string'||!payload.userId||typeof payload.sessionId!=='string'||!payload.sessionId)return null;
     return payload as unknown as TokenPayload;
   } catch (error) {
-    console.error('Refresh token verification failed:', error);
+    // Invalid tokens are an expected negative path; never log credential material.
     return null;
   }
 }

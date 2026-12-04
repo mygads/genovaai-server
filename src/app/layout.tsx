@@ -3,14 +3,14 @@ import "./globals.css";
 
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://genova.genfity.com'),
+  metadataBase: new URL('https://genova.genfity.my.id'),
   title: {
     default: "Genova AI - Asisten AI Pintar untuk Kuis, Belajar, Riset & Memahami Konsep Sulit",
     template: "%s | Genova AI"
   },
   description: "Chrome Extension AI untuk belajar, riset, dan memahami konsep sulit dengan model OpenAI-compatible. Gunakan endpoint dan model AI Anda sendiri.",
   keywords: ["genovaai", "ai assistant indonesia", "chrome extension ai", "asisten belajar ai", "riset dengan ai", "pahami konsep sulit", "openai compatible", "byok ai", "ai research assistant", "homework helper", "study ai tool"],
-  authors: [{ name: "PT Generation Infinity Indonesia", url: "https://genova.genfity.com" }],
+  authors: [{ name: "PT Generation Infinity Indonesia", url: "https://genova.genfity.my.id" }],
   creator: "PT Generation Infinity Indonesia",
   publisher: "PT Generation Infinity Indonesia",
   robots: {
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'id_ID',
-    url: 'https://genova.genfity.com',
+    url: 'https://genova.genfity.my.id',
     title: 'Genova AI - Asisten AI untuk Kuis, Belajar & Riset',
     description: 'Chrome Extension AI dengan BYOK OpenAI-compatible dengan endpoint Anda sendiri.',
     siteName: 'Genova AI',
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     description: 'Chrome Extension AI dengan BYOK OpenAI-compatible dengan endpoint Anda sendiri.',
   },
   alternates: {
-    canonical: 'https://genova.genfity.com',
+    canonical: 'https://genova.genfity.my.id',
   },
   category: 'Education',
 };

@@ -108,9 +108,11 @@ export async function runRequest(client:PrismaClient,userId:string,sessionId:str
   const max=state.request.mode==='deep'?8:state.request.mode==='fast'?3:5;
   const explicitCalc=state.request.knowledgeMode==='knowledge_first'&&!image&&calculateExpression(question);
   let sources:Source[]=explicitCalc?[]:await retrieve(client,userId,sessionId,retrievalQuery,max);
-  if(!explicitCalc&&state.request.knowledgeMode==='knowledge_first'&&state.request.mode==='deep'&&sources.length===0){
+  // Auto/Deep Knowledge first may retry retrieval using a bounded bilingual rewrite.
+  // Knowledge only retains zero-call abstention when no source matches.
+  if(!explicitCalc&&state.request.knowledgeMode==='knowledge_first'&&state.request.mode!=='fast'&&sources.length===0){
     const hasKnowledge=await tenant(userId,tx=>tx.v3Document.count({where:{userId,sessionId,status:'ready'}}),client);
-    if(hasKnowledge){await onStage('understanding');try{const alternative=await rewriteQuery(p,question,image);sources=await retrieve(client,userId,sessionId,alternative,max);}catch(e){ensureRunning(execution?.signal);if(e instanceof AppError&&e.code==='MODEL_BUDGET_EXHAUSTED')throw e;}}
+    if(hasKnowledge){await onStage('understanding');try{const alternative=await rewriteQuery(p,question,ocrUsed?null:image);sources=await retrieve(client,userId,sessionId,alternative,max);}catch(e){ensureRunning(execution?.signal);if(e instanceof AppError&&['MODEL_BUDGET_EXHAUSTED','PROVIDER_AUTH_FAILED','PROVIDER_RATE_LIMITED','PROVIDER_UNREACHABLE','PROVIDER_ENDPOINT_NOT_FOUND','PROVIDER_URL_DENIED'].includes(e.code))throw e;}}
   }
   ensureRunning(execution?.signal);
   const result=await solve(p,question,image,state.request.knowledgeMode,state.request.mode,sources,onStage);
