@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {secureProviderFetch,providerUrl} from '@/lib/secure-provider-http';
 import {AppError} from './core';
 import {ensureRunning,retryAfter,type Execution} from './execution';
+import {parseProviderUsage} from './provider-usage';
 
 export const providerInput=z.object({baseUrl:z.string().min(1).max(500),apiKey:z.string().min(1).max(2048),model:z.string().min(1).max(200)});
 export type ProviderInput=z.infer<typeof providerInput>;
@@ -44,7 +45,7 @@ export async function models(p:Provider){
   return z.object({data:z.array(z.object({id:z.string().max(200)})).max(10000)}).parse(data).data.map(({id})=>({id}));
 }
 export async function complete(p:Provider,messages:Message[],kind:'test'|'solve'|'verify'|'rewrite',maxTokens=2500){
-  ensureRunning(p.execution?.signal);await p.execution?.beforeCall();ensureRunning(p.execution?.signal);
+  ensureRunning(p.execution?.signal);const callIndex=await p.execution?.beforeCall();ensureRunning(p.execution?.signal);
   if(mock(normalizeBase(p.baseUrl))){
     if(p.apiKey!=='mock-test-key')throw new AppError('PROVIDER_AUTH_FAILED',502);
     if(p.execution&&process.env.GENOVA_MOCK_DELAY_MS){const delay=Math.min(5000,Number(process.env.GENOVA_MOCK_DELAY_MS)||0);try{await delayTimer(delay,undefined,{signal:p.execution.signal});}catch(e){ensureRunning(p.execution.signal);throw e;}ensureRunning(p.execution.signal);}
@@ -56,6 +57,9 @@ export async function complete(p:Provider,messages:Message[],kind:'test'|'solve'
     return JSON.stringify({answer:'Mock study response',explanation:'Synthetic response for integration testing only.',citations:match?[{sourceId:match[1],quote:match[2].slice(0,100)}]:[],uncertain:true});
   }
   const data=await call(p,'/chat/completions',{model:p.model,messages,max_tokens:maxTokens});
+  const usage=parseProviderUsage(data?.usage);
+  if(usage&&typeof callIndex==='number'&&p.execution?.recordUsage){try{await p.execution.recordUsage(callIndex,usage);}catch{console.warn('Provider usage recording unavailable');}}
+  ensureRunning(p.execution?.signal);
   const response=z.object({choices:z.array(z.object({message:z.object({content:z.string().max(100000)}),finish_reason:z.string().nullable().optional()})).min(1)}).safeParse(data);
   if(!response.success||!response.data.choices[0].message.content.trim())throw new AppError('PROVIDER_INVALID_RESPONSE',502);
   if(response.data.choices[0].finish_reason==='length')throw new AppError('PROVIDER_OUTPUT_TRUNCATED',502);

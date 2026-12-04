@@ -31,7 +31,7 @@ Initial Linux build failed with npm ECONNRESET and retry succeeded. Account-brow
 
 ## Remaining release gates
 
-See ARCHITECTURE-AUDIT.md for prioritized findings and acceptance tests. No live BYOK credential in staging; model tests remain blocked until user configures key through UI. Actual Brevo delivery requires a configured sender and private credential. Further representative semantic/retrieval and answer evaluation, full scale/load and security assessment, legacy data reconciliation and production promotion remain open. A verified backup catalog is not a restore test.
+See ARCHITECTURE-AUDIT.md for prioritized findings and acceptance tests. No live BYOK credential in staging; model tests remain blocked until user configures key through UI. The original email-delivery requirement is superseded by the V3.0.2 account policy below. Further representative semantic/retrieval and answer evaluation, full scale/load and security assessment, legacy data reconciliation and production promotion remain open. A verified backup catalog is not a restore test.
 
 ## Rollback
 
@@ -40,3 +40,6 @@ Before promotion the database dump was written with mode 0600 and catalog valida
 ## 2026-12-04 account policy follow-up
 Previously deployed runtime fbe6b09: Linux regression 36/36; staging HTTP 38/38; public browser/MV3 14/14; public account 7/7 (old policy); six document formats 18/18; local archive/admin browser 7/7; restore drill passed. Source pushed to main. Latest account change is a distinct candidate, not yet promoted.
 New account policy local evidence: 38/38 regression including 5 account/password tests; Chromium account workflow 5/5; account route/UI/security checks 7/7. Local migration succeeded. SSH staging timed out, HTTPS health returned 200 for the previous deployment. No email delivery test is required by the new policy.
+
+## 2026-12-04 telemetry and execution follow-up
+The V3.0.2 account policy and subsequent execution changes passed TypeScript and all 42 local regression tests against PostgreSQL with a mock provider, including token counter validation, lease fencing, per-stage timings, aggregate authorization, operational cleanup, arithmetic, OCR and cancellation. In the final rerun all synthetic workloads completed: 10/10, 25/25 and 50/50; measured API p95 was 285.6, 233.6 and 352.9 ms respectively (50-tenant target of 300 ms not met). Eight-tenant recovery workload completed 32/32. The prior small retrieval fixture remained 32/32, but the independent cross-language experiment was only 11/12 recall@5; it is not enabled in runtime. Live provider quality and production-equivalent load are not certified. The latest staging deployment remains the earlier revision pending SSH connectivity; the local account and telemetry migrations are verified separately.

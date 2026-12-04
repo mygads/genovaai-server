@@ -6,14 +6,21 @@ import {createWorker,OEM,type Worker} from 'tesseract.js';
 import {imageSize} from 'image-size';
 import type {PDFParse} from 'pdf-parse';
 import {AppError} from './core';
+import {ensureRunning} from './execution';
 const requireLocal=createRequire(path.join(process.cwd(),'package.json'));
 export const OCR_MAX_PAGES=12;
-function timed<T>(work:Promise<T>,ms:number):Promise<T>{
- let timer:ReturnType<typeof setTimeout>;
- return Promise.race([work,new Promise<T>((_,reject)=>{timer=setTimeout(()=>reject(new AppError('OCR_TIMEOUT',422)),ms);})]).finally(()=>clearTimeout(timer!));
+function timed<T>(work:Promise<T>,ms:number,signal?:AbortSignal):Promise<T>{
+ return new Promise<T>((resolve,reject)=>{
+  let settled=false;
+  const finish=(ok:boolean,value:unknown)=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',onAbort);if(ok)resolve(value as T);else reject(value);};
+  const onAbort=()=>{try{ensureRunning(signal);}catch(e){finish(false,e);}};
+  const timer=setTimeout(()=>finish(false,new AppError('OCR_TIMEOUT',422)),ms);
+  signal?.addEventListener('abort',onAbort,{once:true});work.then(v=>finish(true,v),e=>finish(false,e));
+  if(signal?.aborted)onAbort();
+ });
 }
-async function withOcr<T>(fn:(worker:Worker,deadline:()=>number)=>Promise<T>){
- const dir=await mkdtemp(path.join(os.tmpdir(),'genova-ocr-'));
+async function withOcr<T>(fn:(worker:Worker,deadline:()=>number)=>Promise<T>,signal?:AbortSignal){
+ ensureRunning(signal);const dir=await mkdtemp(path.join(os.tmpdir(),'genova-ocr-'));
  const start=Date.now(),deadline=()=>Math.max(1,100000-(Date.now()-start));
  let worker:Worker|undefined,pending:Promise<Worker>|undefined;
  try{
@@ -21,16 +28,22 @@ async function withOcr<T>(fn:(worker:Worker,deadline:()=>number)=>Promise<T>){
    const folder=path.dirname(requireLocal.resolve('@tesseract.js-data/'+code+'/package.json'));
    await copyFile(path.join(folder,'4.0.0_best_int',code+'.traineddata.gz'),path.join(dir,code+'.traineddata.gz'));
   }));
-  pending=createWorker(['eng','ind'],OEM.LSTM_ONLY,{langPath:dir,cacheMethod:'none',gzip:true,errorHandler:()=>{}});
-  worker=await timed(pending,Math.min(30000,deadline()));
+  ensureRunning(signal);pending=createWorker(['eng','ind'],OEM.LSTM_ONLY,{langPath:dir,cacheMethod:'none',gzip:true,errorHandler:()=>{}});
+  worker=await timed(pending,Math.min(30000,deadline()),signal);
   return await fn(worker,deadline);
- }catch(e){if(!worker&&pending)void pending.then(w=>w.terminate()).catch(()=>{});if(e instanceof AppError)throw e;throw new AppError('OCR_FAILED',422);}
- finally{if(worker)await worker.terminate();await rm(dir,{recursive:true,force:true});}
+ }catch(e){if(e instanceof AppError)throw e;throw new AppError('OCR_FAILED',422);}
+ finally{
+  const clean=()=>rm(dir,{recursive:true,force:true}).catch(()=>{});
+  if(worker){try{await worker.terminate();}finally{await clean();}}
+  else if(pending){void pending.then(w=>w.terminate()).catch(()=>{}).finally(clean);}
+  else await clean();
+ }
 }
-async function readImage(worker:Worker,data:Buffer,deadline:()=>number){
+async function readImage(worker:Worker,data:Buffer,deadline:()=>number,signal?:AbortSignal){
+ ensureRunning(signal);
  let dim;try{dim=imageSize(data);}catch{throw new AppError('INVALID_IMAGE',422);}
  if(!dim.width||!dim.height||dim.width*dim.height>10_000_000||!['png','jpg','webp'].includes(dim.type||''))throw new AppError('OCR_IMAGE_LIMIT',422);
- const result=await timed(worker.recognize(data),deadline());
+ const result=await timed(worker.recognize(data),deadline(),signal);
  const text=result.data.text.trim();
  if(text.length<3||result.data.confidence<35)throw new AppError('OCR_TEXT_UNCERTAIN',422);
  return text;
@@ -48,10 +61,11 @@ export async function recognizeScannedPages(parser:PDFParse,pages:number[]){
   return result;
  });
 }
-export async function recognizeStudyImage(image:string){
+export async function recognizeStudyImage(image:string,signal?:AbortSignal){
+ ensureRunning(signal);
  const match=image.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
  if(!match)throw new AppError('INVALID_IMAGE',422);
  const buffer=Buffer.from(match[2],'base64');
  if(!buffer.length||buffer.length>1500000)throw new AppError('OCR_IMAGE_LIMIT',422);
- return withOcr((worker,deadline)=>readImage(worker,buffer,deadline));
+ return withOcr((worker,deadline)=>readImage(worker,buffer,deadline,signal),signal);
 }

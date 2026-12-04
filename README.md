@@ -7,6 +7,7 @@ A BYOK study workspace for authorized practice and review. Each user selects one
 - Next.js workspace and V3 HTTP API; PostgreSQL 16 and tenant-scoped RLS.
 - Separate durable document and agent workers; explicit session IDs, source-linked Markdown skills, evidence validation, bounded job retries.
 - PDF, scanned PDF (offline Indonesian/English OCR), PPTX, DOCX, TXT, and Markdown. Text-only models receive OCR text for image review; visual diagrams require manual review or a tested vision model.
+- Durable per-request model usage and stage timings; adaptive session polling and bounded operational cleanup. Exact arithmetic in Knowledge first mode bypasses the provider. No estimated tokens are presented as reported usage.
 - Browser extension lives in the separate genovaai-extension repository; visible study review side panel, explicit submission and permission confirmation.
 
 ## Staging (manual)

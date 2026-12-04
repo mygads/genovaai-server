@@ -1,0 +1,54 @@
+import 'dotenv/config';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {PrismaClient} from '../src/generated/prisma';
+import {prisma} from '../src/lib/prisma';
+import {tenant} from '../src/modules/v3/core';
+import {parseProviderUsage} from '../src/modules/v3/provider-usage';
+import {consumeCall,recordProviderUsage} from '../src/modules/v3/execution';
+import {activity} from '../src/modules/v3/activity';
+import {adminOverview} from '../src/modules/v3/administration';
+const url=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_WORKER_DATABASE_URL||'';
+if(!((url.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(url).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(url).pathname))))throw Error('Disposable database required');
+test('provider usage parses actual counters and rejects missing or malformed values',()=>{
+ assert.deepEqual(parseProviderUsage({prompt_tokens:12,completion_tokens:3,total_tokens:15}),{promptTokens:12,completionTokens:3,totalTokens:15});
+ for(const value of [undefined,{}, {prompt_tokens:-1,completion_tokens:3,total_tokens:2},{prompt_tokens:12,completion_tokens:3,total_tokens:1},{prompt_tokens:'12',completion_tokens:3,total_tokens:15}])assert.equal(parseProviderUsage(value),null);
+});
+test('lease-fenced usage, stage timing, aggregate isolation and bounded operational cleanup',async()=>{
+ const owner=new PrismaClient({datasourceUrl:url}),worker=new PrismaClient({datasourceUrl:workerUrl}),suffix=randomUUID();
+ try{
+ const [a,b,admin]=await Promise.all(['customer','customer','admin'].map((role,i)=>owner.user.create({data:{email:'telemetry-'+i+'-'+suffix+'@example.invalid',password:'not-a-login-fixture',role}})));
+ const s=await owner.v3Session.create({data:{userId:a.id,name:'Telemetry fixture'}});
+ const before=await activity(a.id,s.id);assert.equal(before.pending,0);
+ const q=await owner.v3Request.create({data:{userId:a.id,sessionId:s.id,idempotencyKey:randomUUID(),inputHash:'synthetic',question:'Synthetic question',model:'mock',knowledgeMode:'knowledge_first',knowledgeRevision:0,providerRevision:1,imageData:'synthetic-bytes'}});
+ const token=randomUUID(),j=await owner.v3Job.create({data:{userId:a.id,sessionId:s.id,kind:'agent',resourceId:q.id,state:'running',leaseToken:token,leaseUntil:new Date(Date.now()+60000)}});
+ assert.equal((await activity(a.id,s.id)).pending,1);
+ assert.notEqual((await activity(a.id,s.id)).version,before.version);await assert.rejects(()=>activity(b.id,s.id),/SESSION_NOT_FOUND/);
+ await owner.v3Request.update({where:{id:q.id},data:{status:'running',stage:'solving',deadlineAt:new Date(Date.now()+60000)}});
+ const signal=new AbortController().signal;
+ await assert.rejects(()=>consumeCall(worker,a.id,s.id,q.id,signal,{id:j.id,token:'stale'}),/JOB_LEASE_LOST/);
+ const index=await consumeCall(worker,a.id,s.id,q.id,signal,{id:j.id,token});assert.equal(index,1);
+ const usage={promptTokens:12,completionTokens:3,totalTokens:15};
+ await recordProviderUsage(worker,a.id,s.id,q.id,index,usage);
+ await recordProviderUsage(worker,a.id,s.id,q.id,index,usage);
+ await recordProviderUsage(worker,b.id,s.id,q.id,index,usage);
+ await new Promise(r=>setTimeout(r,20));
+ await owner.v3Request.update({where:{id:q.id},data:{status:'failed',stage:'failed'}});
+ await owner.v3Job.update({where:{id:j.id},data:{state:'failed',leaseToken:null,leaseUntil:null}});
+ const done=await owner.v3Request.findUniqueOrThrow({where:{id:q.id}});
+ assert.equal(done.llmAttempts,1);assert.equal(done.usageReports,1);assert.equal(done.totalTokens,15);assert.ok(done.startedAt);assert.ok(done.finishedAt);
+ assert.ok((done.stageDurations as Record<string,number>).solving>=0);
+ await assert.rejects(()=>tenant(a.id,tx=>tx.$queryRaw`SELECT public.genova_execution_summary()`));
+ const summary=await adminOverview({userId:admin.id,role:'admin'});assert.ok(summary.execution);assert.ok(!JSON.stringify(summary).includes('Synthetic question'));
+ const old=new Date(Date.now()-40*86400000),recent=new Date();
+ const expired=await owner.userSession.create({data:{userId:a.id,token:randomUUID(),expiresAt:old}}),valid=await owner.userSession.create({data:{userId:a.id,token:randomUUID(),expiresAt:new Date(Date.now()+60000)}});
+ await owner.v3RateLimit.createMany({data:[{userId:a.id,operation:'old_fixture',windowStart:old},{userId:a.id,operation:'new_fixture',windowStart:recent}]});
+ await owner.v3Request.update({where:{id:q.id},data:{updatedAt:new Date(Date.now()-600000)}});
+ await assert.rejects(()=>tenant(a.id,tx=>tx.$queryRaw`SELECT public.genova_cleanup_operational()`));
+ await worker.$queryRaw`SELECT public.genova_cleanup_operational()`;
+ assert.equal(await owner.userSession.count({where:{id:expired.id}}),0);assert.equal(await owner.userSession.count({where:{id:valid.id}}),1);
+ assert.equal(await owner.v3RateLimit.count({where:{userId:a.id,operation:'old_fixture'}}),0);assert.equal(await owner.v3RateLimit.count({where:{userId:a.id,operation:'new_fixture'}}),1);
+ const cleaned=await owner.v3Request.findUniqueOrThrow({where:{id:q.id}});assert.equal(cleaned.imageData,null);assert.equal(cleaned.totalTokens,15);assert.equal(cleaned.question,'Synthetic question');
+ }finally{await owner.user.deleteMany({where:{email:{endsWith:suffix+'@example.invalid'}}});await Promise.all([owner.$disconnect(),worker.$disconnect(),prisma.$disconnect()]);}
+});

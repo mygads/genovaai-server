@@ -4,7 +4,7 @@ import {PrismaClient,Prisma} from '@/generated/prisma';
 import {AppError,tenant,lockTenant,type Tx} from './core';
 import {extract,compileSkill} from './documents';
 import {runRequest} from './agent';
-import {consumeCall,ensureRunning,EXECUTION_MS,MAX_MODEL_CALLS,retryDelay} from './execution';
+import {consumeCall,recordProviderUsage,ensureRunning,EXECUTION_MS,MAX_MODEL_CALLS,retryDelay} from './execution';
 
 type Job={id:string;userId:string;sessionId:string;kind:string;resourceId:string;attempts:number;leaseToken:string};
 const leaseMs=180000;
@@ -99,7 +99,7 @@ async function executeAgent(client:PrismaClient,job:Job){
     .catch(()=>controller.abort(new AppError('WORKER_DATABASE_UNAVAILABLE',503,true))).finally(()=>checking=false);
  },1000);
  try{
-  const answer=await runRequest(client,job.userId,job.sessionId,job.resourceId,async s=>{ensureRunning(signal);await stage(client,job,s);},{signal,beforeCall:()=>consumeCall(client,job.userId,job.sessionId,job.resourceId,signal)});
+  const answer=await runRequest(client,job.userId,job.sessionId,job.resourceId,async s=>{ensureRunning(signal);await stage(client,job,s);},{signal,beforeCall:()=>consumeCall(client,job.userId,job.sessionId,job.resourceId,signal,{id:job.id,token:job.leaseToken}),recordUsage:(call,usage)=>recordProviderUsage(client,job.userId,job.sessionId,job.resourceId,call,usage)});
   ensureRunning(signal);await finish(client,job,answer);
  }finally{clearInterval(monitor);clearTimeout(timer);}
 }
@@ -119,7 +119,8 @@ async function main(){
   const client=new PrismaClient({datasourceUrl:url});
   let stopping=false;process.on('SIGINT',()=>{stopping=true;});process.on('SIGTERM',()=>{stopping=true;});
   console.log('V3 worker started:',kind);
-  try{while(!stopping){try{if(!await processOne(client,kind))await new Promise(r=>setTimeout(r,1000));}catch(e){console.error('Worker operation failed:',e instanceof Error?e.name:'unknown');await new Promise(r=>setTimeout(r,2000));}}}
+  let nextCleanup=0;
+  try{while(!stopping){try{if(kind==='document'&&Date.now()>=nextCleanup){nextCleanup=Date.now()+3600000;try{const rows=await client.$queryRaw<Array<{summary:unknown}>>`SELECT public.genova_cleanup_operational() AS summary`;console.log('Operational cleanup',rows[0]?.summary);}catch{console.warn('Operational cleanup unavailable');}}if(!await processOne(client,kind))await new Promise(r=>setTimeout(r,1000));}catch(e){console.error('Worker operation failed:',e instanceof Error?e.name:'unknown');await new Promise(r=>setTimeout(r,2000));}}}
   finally{await client.$disconnect();}
 }
 if(process.argv[1]?.replace(/\\/g,'/').endsWith('/worker.ts'))main().catch(e=>{console.error(e instanceof Error?e.message:'Worker startup failed');process.exitCode=1;});

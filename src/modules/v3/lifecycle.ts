@@ -12,13 +12,13 @@ export async function archivedSessions(userId:string,req:Request){
 }
 export async function usage(userId:string){
  return tenant(userId,async tx=>{
-  const [sessions,archived,docs,skills,requests]=await Promise.all([
+  const [sessions,archived,docs,skills,requests,model]=await Promise.all([
    tx.v3Session.count({where:{userId,archivedAt:null}}),
    tx.v3Session.count({where:{userId,archivedAt:{not:null}}}),
    tx.v3Document.aggregate({where:{userId},_sum:{size:true},_count:{id:true}}),
-   tx.v3Skill.count({where:{userId}}),tx.v3Request.count({where:{userId}})
+   tx.v3Skill.count({where:{userId}}),tx.v3Request.count({where:{userId}}),tx.v3Request.aggregate({where:{userId},_sum:{llmAttempts:true,usageReports:true,promptTokens:true,completionTokens:true,totalTokens:true}})
   ]);
-  return {sessions,archived,documents:docs._count.id,bytes:docs._sum.size||0,skills,requests,maxBytes:100*1024*1024,maxDocuments:100,maxSessions:100};
+  return {sessions,archived,documents:docs._count.id,bytes:docs._sum.size||0,skills,requests,modelCalls:model._sum.llmAttempts||0,usageReports:model._sum.usageReports||0,reportedTokens:model._sum.totalTokens||0,maxBytes:100*1024*1024,maxDocuments:100,maxSessions:100};
  });
 }
 export async function restoreSession(userId:string,id:string){

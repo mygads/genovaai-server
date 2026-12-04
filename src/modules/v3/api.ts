@@ -8,13 +8,14 @@ import {archivedSessions,restoreSession,purgeSession,usage,pagination} from './l
 import {adminOverview,adminUsers,adminEvents,changeAccountStatus} from './administration';
 import {boundedBytes} from './bounded-body';
 import {changePassword,resetAccountPassword} from './passwords';
+import {activity} from './activity';
 
 const sessionInput=z.object({name:z.string().trim().min(1).max(100),knowledgeMode:z.enum(['knowledge_first','knowledge_only']).default('knowledge_first')});
 const sessionPatch=sessionInput.partial();
 const askInput=z.object({question:z.string().trim().min(1).max(16000),imageData:z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).max(2_000_000).optional(),mode:z.enum(['fast','auto','deep']).default('auto'),idempotencyKey:z.string().uuid()});
 const providerTest=providerInput.extend({vision:z.boolean().default(false)});
 const providerModelInput=providerInput.omit({model:true});
-const requestSelect={id:true,sessionId:true,question:true,mode:true,model:true,status:true,stage:true,answer:true,errorCode:true,createdAt:true,updatedAt:true} as const;
+const requestSelect={id:true,sessionId:true,question:true,mode:true,model:true,status:true,stage:true,answer:true,errorCode:true,createdAt:true,updatedAt:true,llmAttempts:true,usageReports:true,promptTokens:true,completionTokens:true,totalTokens:true,startedAt:true,finishedAt:true,stageDurations:true} as const;
 const documentSelect={id:true,name:true,mime:true,size:true,status:true,errorCode:true,createdAt:true,updatedAt:true} as const;
 const providerSelect={baseUrl:true,model:true,revision:true,vision:true,testedAt:true,updatedAt:true} as const;
 async function readJson(req:Request,max=2_100_000){
@@ -102,6 +103,7 @@ export async function handle(req:Request,path:string[]){
       }
       if(!id)throw new AppError('NOT_FOUND',404);
       if(!resource&&method==='GET')return result(await tenant(userId,tx=>session(tx,userId,id)));
+      if(resource==='activity'&&!resourceId&&method==='GET')return result(await activity(userId,id));
       if(!resource&&method==='PATCH'){
         const input=sessionPatch.parse(await readJson(req,4096));
         return result(await tenant(userId,async tx=>{await lockTenant(tx,userId);await session(tx,userId,id);return tx.v3Session.update({where:{userId_id:{userId,id}},data:{...input,...(input.knowledgeMode?{knowledgeRevision:{increment:1}}:{})}});}));

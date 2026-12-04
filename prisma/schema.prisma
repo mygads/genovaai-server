@@ -574,6 +574,15 @@ model V3Request {
   stage String @default("queued")
   deadlineAt DateTime?
   llmAttempts Int @default(0)
+  promptTokens Int @default(0)
+  completionTokens Int @default(0)
+  totalTokens Int @default(0)
+  usageReports Int @default(0)
+  usageByCall Json @default("{}")
+  stageDurations Json @default("{}")
+  stageStartedAt DateTime?
+  startedAt DateTime?
+  finishedAt DateTime?
   answer Json?
   errorCode String?
   createdAt DateTime @default(now())
@@ -581,6 +590,7 @@ model V3Request {
   session V3Session @relation(fields:[userId,sessionId],references:[userId,id],onDelete:Cascade)
   @@unique([userId,idempotencyKey])
   @@index([userId,sessionId,createdAt])
+  @@index([finishedAt])
 }
 
 model V3Job {
@@ -617,4 +627,5 @@ model V3RateLimit {
   windowStart DateTime
   count Int @default(1)
   @@id([userId,operation,windowStart])
+  @@index([windowStart])
 }

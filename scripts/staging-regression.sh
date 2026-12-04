@@ -43,7 +43,8 @@ dc exec -T db psql -v ON_ERROR_STOP=1 -U genova_v3 -d "$db" <<'SQL'
 GRANT USAGE ON SCHEMA public TO genova_v3_runtime,genova_v3_worker;
 GRANT SELECT,INSERT,UPDATE,DELETE ON "User","UserSession","V3Provider","V3Session","V3Document","V3Section","V3Skill","V3Request","V3Job","V3RateLimit" TO genova_v3_runtime;
 GRANT SELECT,INSERT ON "V3AdminEvent" TO genova_v3_runtime;
-GRANT EXECUTE ON FUNCTION public.genova_queue_summary() TO genova_v3_runtime;
+GRANT EXECUTE ON FUNCTION public.genova_queue_summary(), public.genova_execution_summary() TO genova_v3_runtime;
+GRANT EXECUTE ON FUNCTION public.genova_cleanup_operational() TO genova_v3_worker;
 GRANT SELECT("id","isActive") ON "User" TO genova_v3_worker;
 GRANT SELECT,INSERT,UPDATE,DELETE ON "V3Provider","V3Session","V3Document","V3Section","V3Skill","V3Request","V3Job","V3RateLimit" TO genova_v3_worker;
 SQL

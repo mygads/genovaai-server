@@ -7,8 +7,8 @@ type Actor={userId:string;role:string};
 function requireSuper(actor:Actor){if(actor.role!=='super_admin')throw new AppError('FORBIDDEN',403);}
 export async function adminOverview(actor:Actor){
  if(!['admin','super_admin'].includes(actor.role))throw new AppError('FORBIDDEN',403);
- const [users,active,queue]=await Promise.all([prisma.user.count(),prisma.user.count({where:{isActive:true}}),tenant(actor.userId,tx=>tx.$queryRaw<Array<{kind:string;state:string;count:number;oldestSeconds:number}>>`SELECT * FROM public.genova_queue_summary()`)]);
- return {users,active,queue};
+ const [users,active,queue,execution]=await Promise.all([prisma.user.count(),prisma.user.count({where:{isActive:true}}),tenant(actor.userId,tx=>tx.$queryRaw<Array<{kind:string;state:string;count:number;oldestSeconds:number}>>`SELECT * FROM public.genova_queue_summary()`),tenant(actor.userId,tx=>tx.$queryRaw<Array<{summary:unknown}>>`SELECT public.genova_execution_summary() AS summary`)]);
+ return {users,active,queue,execution:execution[0]?.summary};
 }
 export async function adminUsers(actor:Actor,req:Request){
  requireSuper(actor);
