@@ -4,11 +4,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS build
-COPY package.json package-lock.json ./
-COPY prisma ./prisma
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node prisma ./prisma
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
 RUN npm ci --include=dev --include=optional --fetch-retries=3
-COPY . .
+COPY --chown=node:node . .
 ENV NODE_OPTIONS=--max-old-space-size=2300
 RUN npm run build && mkdir -p .next/standalone/.next/static .next/standalone/public && cp -a .next/static/. .next/standalone/.next/static/ && cp -a public/. .next/standalone/public/
 
