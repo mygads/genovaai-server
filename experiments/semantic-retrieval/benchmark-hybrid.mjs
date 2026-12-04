@@ -2,8 +2,8 @@ import {pipeline,env} from '@huggingface/transformers';
 import fs from 'node:fs';import path from 'node:path';import {performance} from 'node:perf_hooks';
 const fixture=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 if(fixture.length<40)throw Error('At least 40 topics required');
-env.cacheDir=path.resolve('model-cache');env.allowRemoteModels=false;
-const embed=await pipeline('feature-extraction','Xenova/multilingual-e5-small',{revision:'761b726',dtype:'q8',device:'cpu',session_options:{intraOpNumThreads:2,interOpNumThreads:1}});
+const useBase=process.argv.includes('--base'); env.cacheDir=path.resolve('model-cache');env.allowRemoteModels=process.argv.includes('--download'); const loadStart=performance.now();
+const embed=await pipeline('feature-extraction',useBase?'Xenova/multilingual-e5-base':'Xenova/multilingual-e5-small',{revision:useBase?'d59ab9ac3405fabf723089ec5577010211014c99':'761b726',dtype:'q8',device:'cpu',session_options:{intraOpNumThreads:2,interOpNumThreads:1}});env.allowRemoteModels=false;console.log(JSON.stringify({model:useBase?'e5-base':'e5-small',loadMs:Math.round(performance.now()-loadStart),initialRssMiB:Math.round(process.memoryUsage().rss/1048576)}));
 async function vector(t){const x=await embed(t,{pooling:'mean',normalize:true});return Array.from(x.data)}
 const words=t=>new Set((t.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[]).filter(w=>!['the','and','of','in','to','a','yang','dan','di','ke','dengan','untuk','dari','pada'].includes(w)));
 const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0);
