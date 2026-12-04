@@ -2,7 +2,7 @@ import {AppError,tenant,lockTenant} from './core';
 import {prisma} from '@/lib/prisma';
 import {pagination} from './lifecycle';
 import {z} from 'zod';
-const selectUser={id:true,name:true,email:true,role:true,isActive:true,emailVerified:true,createdAt:true} as const;
+const selectUser={id:true,name:true,email:true,role:true,isActive:true,createdAt:true} as const;
 type Actor={userId:string;role:string};
 function requireSuper(actor:Actor){if(actor.role!=='super_admin')throw new AppError('FORBIDDEN',403);}
 export async function adminOverview(actor:Actor){

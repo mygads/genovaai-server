@@ -1,3 +1,2 @@
-import AccountFlow from '@/components/v3/AccountFlow';
-import '../workspace/workspace.css';
-export default function Page(){return <AccountFlow flow="verify-email"/>;}
+import {redirect} from 'next/navigation';
+export default function Page(){redirect('/workspace');}

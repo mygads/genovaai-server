@@ -36,3 +36,7 @@ See ARCHITECTURE-AUDIT.md for prioritized findings and acceptance tests. No live
 ## Rollback
 
 Before promotion the database dump was written with mode 0600 and catalog validated, and previous image retained as genova-v3:rollback-20261203-231505. Use the documented staging-promote.sh process for future updates. Rollback preserves additive migrations and restores the previous image/Compose file; restore a backup only after separate verification and approval. Do not alter other Docker projects, tunnel routes or production data.
+
+## 2026-12-04 account policy follow-up
+Previously deployed runtime fbe6b09: Linux regression 36/36; staging HTTP 38/38; public browser/MV3 14/14; public account 7/7 (old policy); six document formats 18/18; local archive/admin browser 7/7; restore drill passed. Source pushed to main. Latest account change is a distinct candidate, not yet promoted.
+New account policy local evidence: 38/38 regression including 5 account/password tests; Chromium account workflow 5/5; account route/UI/security checks 7/7. Local migration succeeded. SSH staging timed out, HTTPS health returned 200 for the previous deployment. No email delivery test is required by the new policy.

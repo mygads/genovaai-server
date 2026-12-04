@@ -7,6 +7,7 @@ import {prisma} from '@/lib/prisma';
 import {archivedSessions,restoreSession,purgeSession,usage,pagination} from './lifecycle';
 import {adminOverview,adminUsers,adminEvents,changeAccountStatus} from './administration';
 import {boundedBytes} from './bounded-body';
+import {changePassword,resetAccountPassword} from './passwords';
 
 const sessionInput=z.object({name:z.string().trim().min(1).max(100),knowledgeMode:z.enum(['knowledge_first','knowledge_only']).default('knowledge_first')});
 const sessionPatch=sessionInput.partial();
@@ -34,6 +35,7 @@ export async function handle(req:Request,path:string[]){
       if(method==='POST'&&id==='logout')return await signOut(req);
     }
     const actor=await identity(req),userId=actor.userId;
+    if(root==='auth'&&id==='change-password'&&method==='POST')return result(await changePassword(actor,await readJson(req,4096)));
     if(root==='me'&&method==='GET'){
       const data=await prisma.user.findUnique({where:{id:userId},select:{id:true,name:true,email:true,role:true}});
       return result(data);
@@ -203,6 +205,7 @@ export async function handle(req:Request,path:string[]){
       if(id==='overview'&&method==='GET')return result(await adminOverview(actor));
       if(id==='users'&&method==='GET'&&!resource)return result(await adminUsers(actor,req));
       if(id==='events'&&method==='GET')return result(await adminEvents(actor,req));
+      if(id==='users'&&resource&&resourceId==='password'&&method==='PATCH')return result(await resetAccountPassword(actor,resource,await readJson(req,4096)));
       if(id==='users'&&resource&&resourceId==='status'&&method==='PATCH')return result(await changeAccountStatus(actor,resource,await readJson(req,4096)));
     }
     throw new AppError('NOT_FOUND',404);

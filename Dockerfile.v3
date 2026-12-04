@@ -34,6 +34,5 @@ COPY --from=build --chown=node:node /app/package.json /app/tsconfig.json ./
 COPY --from=build --chown=node:node /app/src/generated ./src/generated
 COPY --from=build --chown=node:node /app/src/lib ./src/lib
 COPY --from=build --chown=node:node /app/src/modules/v3 ./src/modules/v3
-COPY --from=build --chown=node:node /app/src/services/email-service.ts ./src/services/email-service.ts
 USER node
 CMD ["npm","run","worker:agent"]

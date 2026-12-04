@@ -3,7 +3,7 @@ import {NextResponse} from 'next/server';
 import {z} from 'zod';
 import {prisma} from '@/lib/prisma';
 import {comparePassword,generateAccessToken,generateRefreshToken,hashRefreshToken,verifyRefreshToken,invalidateSession} from '@/lib/auth-genovaai';
-import {AppError,hash,identity,limit,tenant,result} from './core';
+import {AppError,hash,identity,limit,tenant,result,lockTenant} from './core';
 
 const credentials=z.object({email:z.string().email().max(254),password:z.string().min(1).max(256),client:z.enum(['web','extension']).default('web')});
 const refreshSchema=z.object({refreshToken:z.string().min(1).max(1024).optional(),client:z.enum(['web','extension']).default('web')});
@@ -30,14 +30,18 @@ export async function signIn(req:Request,body:unknown){
   if(input.client==='web')origin(req);
   const email=input.email.trim().toLowerCase();
   throttle(hash('login:global'),120);throttle(hash('login:'+email));
-  const user=await prisma.user.findUnique({where:{email},select:{id:true,email:true,name:true,role:true,isActive:true,emailVerified:true,password:true}});
+  const user=await prisma.user.findUnique({where:{email},select:{id:true,email:true,name:true,role:true,isActive:true,password:true}});
   if(!user||!user.isActive||!(await comparePassword(input.password,user.password)))throw new AppError('INVALID_CREDENTIALS',401);
-  if(!user.emailVerified)throw new AppError('EMAIL_NOT_VERIFIED',403);
   await tenant(user.id,tx=>limit(tx,user.id,'auth_login',10));
   const sessionId=randomUUID();
   const payload={userId:user.id,email:user.email,role:user.role,sessionId};
   const accessToken=await generateAccessToken(payload),refreshToken=await generateRefreshToken(payload);
-  await prisma.userSession.create({data:{id:sessionId,userId:user.id,token:hashRefreshToken(refreshToken),expiresAt:new Date(Date.now()+7*86400000),userAgent:(req.headers.get('user-agent')||'').slice(0,500)}});
+  await tenant(user.id,async tx=>{
+    await lockTenant(tx,user.id);
+    const stillValid=await tx.user.findFirst({where:{id:user.id,isActive:true,password:user.password,role:user.role},select:{id:true}});
+    if(!stillValid)throw new AppError('INVALID_CREDENTIALS',401);
+    await tx.userSession.create({data:{id:sessionId,userId:user.id,token:hashRefreshToken(refreshToken),expiresAt:new Date(Date.now()+7*86400000),userAgent:(req.headers.get('user-agent')||'').slice(0,500)}});
+  });
   const safe={id:user.id,name:user.name,email:user.email,role:user.role};
   if(input.client==='extension')return result({user:safe,accessToken,refreshToken,expiresIn:900});
   return cookies(NextResponse.json({success:true,data:{user:safe}},{headers:{'Cache-Control':'no-store'}}),accessToken,refreshToken);

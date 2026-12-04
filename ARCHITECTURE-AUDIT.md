@@ -43,3 +43,7 @@ Keep a modular monolith and separately scheduled document/agent workers. Postgre
 - Test backup restore, public HTTPS, account recovery, accessibility, all documented pages/actions and extension capture on supported Chrome versions before production promotion.
 
 No automatic production deployment; main branch is source control only. Manual staging and production release gates are separate.
+
+## V3.0.2 account policy update (2026-12-04)
+The user explicitly removed the email-delivery release gate. Registration is immediate, with email as an unverified login identifier. No OTP, verification or email recovery. Self password change requires the old password, and super-admin reset requires reauthentication with a role-restricted target. Reset revokes sessions and produces a metadata-only audit event. Retired public APIs return 410. Legacy token columns are retained for migration safety, but existing verification/reset tokens are cleared. Identity confirmation for forgotten passwords is the super administrator's responsibility; never treat the email string as proof of ownership.
+Verified locally: five account API tests, five browser workflow checks and seven public-route checks, all passed; full regression 38/38. Home-server SSH currently timed out, so no new staging promotion is claimed.

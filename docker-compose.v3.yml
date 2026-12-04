@@ -43,9 +43,6 @@ services:
       GENOVA_V3_ENABLED: "1"
       GENOVA_MOCK_PROVIDER: "0"
       GENOVA_STAGING: "1"
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
-      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@genfity.my.id}
-      SMTP_FROM_NAME: GenovaAI
     ports:
       - "127.0.0.1:18090:8090"
     healthcheck:
