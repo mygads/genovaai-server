@@ -1,8 +1,9 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
-import { PrismaClient } from '../src/generated/prisma';
+import { PrismaClient } from '../src/generated/prisma/client';
 import * as bcrypt from 'bcryptjs';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function seedGenovaAI() {
   console.log('🌱 Seeding GenovaAI data...');

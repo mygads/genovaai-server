@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma';
-import type { Prisma } from '../generated/prisma';
+import type { Prisma } from '../generated/prisma/client';
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';

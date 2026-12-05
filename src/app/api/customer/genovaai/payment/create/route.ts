@@ -5,7 +5,7 @@ import { PaymentGatewayFactory } from '@/lib/payment-gateway/factory';
 import { logErrorFromRequest, ErrorTypes, ErrorCodes } from '@/lib/error-logger';
 import { VoucherService } from '@/services/voucher-service';
 import { z } from 'zod';
-import { Prisma } from '@/generated/prisma';
+import { Prisma } from '@/generated/prisma/client';
 
 const createPaymentSchema = z.object({
   type: z.literal('balance'),

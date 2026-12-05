@@ -1,8 +1,9 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {hashPassword} from '../src/lib/auth-genovaai';
 import {handle} from '../src/modules/v3/api';
@@ -10,7 +11,7 @@ import {processOne} from '../src/modules/v3/worker';
 const ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_WORKER_DATABASE_URL||'';
 if(!((ownerUrl.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(ownerUrl).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(ownerUrl).pathname)))||!workerUrl.includes('genova_v3_worker')||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Local isolated test only');
 test('8 tenants, 32 queued requests, 4 workers, expired lease recovery and bounded attempts',async()=>{
- const owner=new PrismaClient({datasourceUrl:ownerUrl}),workers=Array.from({length:4},()=>new PrismaClient({datasourceUrl:workerUrl})),suffix=randomUUID(),password='Local-Load-Only-321';
+ const owner=createPrismaClient(ownerUrl,4),workers=Array.from({length:4},()=>createPrismaClient(workerUrl,4)),suffix=randomUUID(),password='Local-Load-Only-321';
  async function api(route:string,method:string,body?:unknown,token?:string){const h:Record<string,string>={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;const res=await handle(new Request('http://localhost:8090/api/v3/'+route,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)}),route.split('/'));const json=await res.json();assert.ok(res.ok,route+' '+res.status+' '+json.error?.code);return json.data;}
  try{
  const hashed=await hashPassword(password),users=await Promise.all(Array.from({length:8},(_,i)=>owner.user.create({data:{email:'load'+i+'-'+suffix+'@example.invalid',name:'Load '+i,password:hashed,emailVerified:new Date(),role:'customer'}})));

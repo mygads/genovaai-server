@@ -4,7 +4,7 @@ import {complete,unseal,type Message,type Provider} from './provider';
 import {ensureRunning,type Execution} from './execution';
 import {rewriteQuery} from './query-understanding';
 import {calculateExpression} from './calculator';
-import type {PrismaClient} from '@/generated/prisma';
+import type {PrismaClient} from '@/generated/prisma/client';
 
 export type Source={sourceId:string;documentId:string;documentName:string;locator:string;title:string;text:string;rank:number};
 const output=z.object({answer:z.string().min(1).max(12000),explanation:z.string().max(12000),citations:z.array(z.object({sourceId:z.string(),quote:z.string().min(1).max(1000)})).max(10),uncertain:z.boolean()});

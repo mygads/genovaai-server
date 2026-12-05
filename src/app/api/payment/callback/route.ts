@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Prisma } from '@/generated/prisma';
+import { Prisma } from '@/generated/prisma/client';
 import { DuitkuService } from '@/services/duitku-service';
 import { prisma } from '@/lib/prisma';
 

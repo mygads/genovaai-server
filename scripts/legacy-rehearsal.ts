@@ -1,5 +1,6 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {planLegacy} from '../src/modules/v3/legacy-plan';
 import {boundedDatabaseUrl} from '../src/lib/db-pool';
 const value=process.env.MIGRATION_DATABASE_URL||'';
@@ -7,7 +8,7 @@ const url=new URL(value);
 const disposable=process.env.GENOVA_DISPOSABLE_DB==='1'&&url.hostname==='db'&&/^\/genova_v3_test_\d+$/.test(url.pathname);
 const local=process.env.GENOVA_LEGACY_REHEARSAL==='1'&&url.hostname==='127.0.0.1'&&url.pathname==='/genova_v3';
 if(!disposable&&!local)throw Error('Restore into an explicitly designated disposable rehearsal database first');
-const client=new PrismaClient({datasourceUrl:boundedDatabaseUrl(value,2)});
+const client=createPrismaClient(value,2);
 const apply=process.argv.includes('--apply');
 async function main(){
  const [sessions,files]=await Promise.all([client.extensionSession.findMany({select:{id:true,userId:true,sessionId:true,sessionName:true,knowledgeFileIds:true,knowledgeContext:true}}),client.knowledgeFile.findMany({select:{id:true,userId:true,sessionId:true,fileName:true,extractedText:true,isActive:true}})]);

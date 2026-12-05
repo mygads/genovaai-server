@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {Prisma} from '@/generated/prisma';
+import {Prisma} from '@/generated/prisma/client';
 import {prisma} from '@/lib/prisma';
 import {verifyActiveAccessToken} from '@/lib/auth-genovaai';
 
@@ -8,12 +8,14 @@ export class AppError extends Error {
 }
 export const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
 export type Tx=Prisma.TransactionClient;
-export async function tenant<T>(userId:string,fn:(tx:Tx)=>Promise<T>,client=prisma):Promise<T>{
+export async function tenant<T>(userId:string,fn:(tx:Tx)=>Promise<T>,client=prisma,locked=false):Promise<T>{
   return client.$transaction(async tx=>{
-    await tx.$queryRaw`SELECT set_config('app.user_id', ${userId}, true)`;
+    if(locked)await tx.$queryRaw`SELECT set_config('app.user_id', ${userId}, true) FROM pg_advisory_xact_lock(hashtext(${userId}))`;
+    else await tx.$queryRaw`SELECT set_config('app.user_id', ${userId}, true)`;
     return fn(tx);
   },{timeout:10000,maxWait:5000});
 }
+export function lockedTenant<T>(userId:string,fn:(tx:Tx)=>Promise<T>,client=prisma){return tenant(userId,fn,client,true);}
 export async function identity(req:Request){
   const raw=req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
   const cookie=req.headers.get('cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith('genova_access='))?.slice(14);

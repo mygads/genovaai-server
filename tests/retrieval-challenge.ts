@@ -1,6 +1,7 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {tenant} from '../src/modules/v3/core';
 import {retrieve} from '../src/modules/v3/agent';
@@ -22,7 +23,7 @@ const fixture=[
  {title:'Write-ahead logging',text:'A database writes changes to the transaction log before modifying data pages to enable crash recovery.',q:['transaction log before data pages crash recovery','simpan catatan perubahan sebelum halaman data supaya pulih setelah mati mendadak']}
 ];
 async function main(){
- const owner=new PrismaClient({datasourceUrl:ownerUrl}),worker=new PrismaClient({datasourceUrl:workerUrl}),id=randomUUID();
+ const owner=createPrismaClient(ownerUrl,4),worker=createPrismaClient(workerUrl,4),id=randomUUID();
  const u=await owner.user.create({data:{email:'challenge-'+id+'@example.invalid',password:'not-a-login-fixture',role:'customer'}});
  try{
  const s=await tenant(u.id,tx=>tx.v3Session.create({data:{userId:u.id,name:'Retrieval challenge'}})),ids:string[]=[];

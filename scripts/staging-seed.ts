@@ -1,7 +1,8 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import {readFile} from 'node:fs/promises';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {hashPassword} from '../src/lib/auth-genovaai';
-const db=new PrismaClient();
+const db=createPrismaClient();
 async function main(){
  const accounts=JSON.parse(await readFile('/run/genova/accounts.json','utf8')) as Array<{email:string;name:string;password:string;role:string}>;
  if(!process.env.DATABASE_URL?.endsWith('/genova_v3'))throw Error('Staging only');

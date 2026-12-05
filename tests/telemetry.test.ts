@@ -1,8 +1,9 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {tenant} from '../src/modules/v3/core';
 import {parseProviderUsage} from '../src/modules/v3/provider-usage';
@@ -16,7 +17,7 @@ test('provider usage parses actual counters and rejects missing or malformed val
  for(const value of [undefined,{}, {prompt_tokens:-1,completion_tokens:3,total_tokens:2},{prompt_tokens:12,completion_tokens:3,total_tokens:1},{prompt_tokens:'12',completion_tokens:3,total_tokens:15}])assert.equal(parseProviderUsage(value),null);
 });
 test('lease-fenced usage, stage timing, aggregate isolation and bounded operational cleanup',async()=>{
- const owner=new PrismaClient({datasourceUrl:url}),worker=new PrismaClient({datasourceUrl:workerUrl}),suffix=randomUUID();
+ const owner=createPrismaClient(url,4),worker=createPrismaClient(workerUrl,4),suffix=randomUUID();
  try{
  const [a,b,admin]=await Promise.all(['customer','customer','admin'].map((role,i)=>owner.user.create({data:{email:'telemetry-'+i+'-'+suffix+'@example.invalid',password:'not-a-login-fixture',role}})));
  const s=await owner.v3Session.create({data:{userId:a.id,name:'Telemetry fixture'}});

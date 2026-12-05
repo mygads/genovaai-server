@@ -1,8 +1,9 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {hashPassword} from '../src/lib/auth-genovaai';
 import {handle} from '../src/modules/v3/api';
@@ -12,7 +13,7 @@ import {MAX_MODEL_CALLS,consumeCall,retryAfter,retryDelay} from '../src/modules/
 import {secureProviderFetch} from '../src/lib/secure-provider-http';
 const ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_WORKER_DATABASE_URL||'';
 if(!((ownerUrl.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(ownerUrl).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(ownerUrl).pathname)))||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Disposable mock database required');
-const owner=new PrismaClient({datasourceUrl:ownerUrl}),worker=new PrismaClient({datasourceUrl:workerUrl});
+const owner=createPrismaClient(ownerUrl,4),worker=createPrismaClient(workerUrl,4);
 const suffix=randomUUID(),password='Local-UAT-Only-12345';
 let adminId:string,superId:string,aId:string,bId:string,a:string,b:string,admin:string,superAdmin:string,sid:string;
 const provider={baseUrl:'https://mock.genova.invalid/v1',apiKey:'mock-test-key',model:'mock-study-model',vision:false};

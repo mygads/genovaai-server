@@ -1,12 +1,13 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import {chromium,expect,type Page} from '@playwright/test';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {hashPassword} from '../src/lib/auth-genovaai';
 import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 const ownerUrl=process.env.MIGRATION_DATABASE_URL||'';
 if(!ownerUrl.includes('127.0.0.1')||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Local disposable fixture only');
-const owner=new PrismaClient({datasourceUrl:ownerUrl}),id=randomUUID(),password='Synthetic-local-only-'+id;
+const owner=createPrismaClient(ownerUrl,4),id=randomUUID(),password='Synthetic-local-only-'+id;
 const base='http://localhost:8090';
 let count=0;
 async function check(name:string,fn:()=>Promise<void>){await fn();console.log('PASS',name);count++;}

@@ -1,8 +1,9 @@
+import {createPrismaClient} from '../../lib/prisma-client';
 import 'dotenv/config';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient,Prisma} from '@/generated/prisma';
+import {PrismaClient,Prisma} from '@/generated/prisma/client';
 import {boundedDatabaseUrl} from '@/lib/db-pool';
-import {AppError,tenant,lockTenant,type Tx} from './core';
+import {AppError,tenant,lockTenant,lockedTenant,type Tx} from './core';
 import {extract,compileSkill} from './documents';
 import {runRequest} from './agent';
 import {consumeCall,recordProviderUsage,ensureRunning,EXECUTION_MS,MAX_MODEL_CALLS,retryDelay} from './execution';
@@ -25,8 +26,7 @@ async function claim(client:PrismaClient,kind:string):Promise<Job|null>{
   });
 }
 async function fenced<T>(client:PrismaClient,job:Job,fn:(tx:Tx)=>Promise<T>){
-  return tenant(job.userId,async tx=>{
-    await lockTenant(tx,job.userId);
+  return lockedTenant(job.userId,async tx=>{
     const own=await tx.v3Job.updateMany({where:{id:job.id,state:'running',leaseToken:job.leaseToken,leaseUntil:{gt:new Date()}},data:{updatedAt:new Date(),leaseUntil:new Date(Date.now()+leaseMs)}});
     if(own.count!==1)throw new AppError('JOB_LEASE_LOST',409);
     return fn(tx);
@@ -117,7 +117,7 @@ export async function processOne(client:PrismaClient,kind:'agent'|'document'){
 async function main(){
   const url=process.env.V3_WORKER_DATABASE_URL;if(!url)throw new Error('V3_WORKER_DATABASE_URL required');
   const kind=process.argv[2];if(kind!=='agent'&&kind!=='document')throw new Error('Usage: worker.ts agent|document');
-  const client=new PrismaClient({datasourceUrl:boundedDatabaseUrl(url,4)});
+  const client=createPrismaClient(url,4);
   let stopping=false;process.on('SIGINT',()=>{stopping=true;});process.on('SIGTERM',()=>{stopping=true;});
   console.log('V3 worker started:',kind);
   let nextCleanup=0;

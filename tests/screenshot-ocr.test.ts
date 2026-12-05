@@ -1,16 +1,17 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createCanvas} from '@napi-rs/canvas';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {tenant} from '../src/modules/v3/core';
 import {seal} from '../src/modules/v3/provider';
 import {processOne} from '../src/modules/v3/worker';
 const ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_WORKER_DATABASE_URL||'';
 if(!((ownerUrl.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(ownerUrl).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(ownerUrl).pathname)))||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Disposable mock database required');
-const owner=new PrismaClient({datasourceUrl:ownerUrl}),worker=new PrismaClient({datasourceUrl:workerUrl});
+const owner=createPrismaClient(ownerUrl,4),worker=createPrismaClient(workerUrl,4);
 test('text-only screenshot OCR request completes and purges image bytes; invalid image fails safely',async()=>{
  const u=await owner.user.create({data:{email:'image-'+randomUUID()+'@example.invalid',password:'not-a-login-fixture',role:'customer',emailVerified:new Date()}});
  try{

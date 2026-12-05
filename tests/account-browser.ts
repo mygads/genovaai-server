@@ -1,11 +1,12 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import {chromium,expect,type Page} from '@playwright/test';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {hashPassword} from '../src/lib/auth-genovaai';
 import {randomUUID} from 'node:crypto';
 const url=process.env.MIGRATION_DATABASE_URL||'';
 if(new URL(url).hostname!=='127.0.0.1'||new URL(url).pathname!=='/genova_v3'||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Local disposable fixture only');
-const owner=new PrismaClient({datasourceUrl:url}),suffix=randomUUID(),email='browser-register-'+suffix+'@example.invalid',adminEmail='browser-admin-'+suffix+'@example.invalid',password=randomUUID(),next=randomUUID(),adminPassword=randomUUID(),reset=randomUUID(),base='http://localhost:8090';
+const owner=createPrismaClient(url,4),suffix=randomUUID(),email='browser-register-'+suffix+'@example.invalid',adminEmail='browser-admin-'+suffix+'@example.invalid',password=randomUUID(),next=randomUUID(),adminPassword=randomUUID(),reset=randomUUID(),base='http://localhost:8090';
 async function main(){
  const browser=await chromium.launch({headless:true,executablePath:process.env.V3_CHROMIUM_PATH});
  let superId='',checks=0;

@@ -1,14 +1,15 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {account} from '../src/modules/v3/account';
 import {handle} from '../src/modules/v3/api';
 const url=process.env.MIGRATION_DATABASE_URL||'';
 if(!((url.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(url).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(url).pathname))))throw Error('Disposable database only');
-const owner=new PrismaClient({datasourceUrl:url}),suffix=randomUUID();
+const owner=createPrismaClient(url,4),suffix=randomUUID();
 const origin=process.env.GENOVA_WEB_ORIGIN||'http://localhost:8090';
 const fixture={name:'Synthetic registration',email:'register-'+suffix+'@example.invalid',password:randomUUID()};
 async function registration(action:Parameters<typeof account>[1],data:unknown,from=origin){

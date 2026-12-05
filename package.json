@@ -1,6 +1,6 @@
 {
   "name": "genovaai-server",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -22,7 +22,7 @@
     "test:browser": "tsx tests/browser-e2e.ts"
   },
   "dependencies": {
-    "@prisma/client": "6.19.3",
+    "@prisma/client": "7.10.1",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/ind": "1.0.0",
     "adm-zip": "0.6.1",
@@ -30,41 +30,42 @@
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dotenv": "^17.2.3",
+    "dotenv": "18.0.10",
     "image-size": "2.3.0",
     "ipaddr.js": "2.5.0",
-    "jose": "^6.1.2",
-    "lucide-react": "^0.554.0",
-    "mammoth": "^1.11.0",
+    "jose": "6.2.19",
+    "lucide-react": "1.88.0",
+    "mammoth": "1.13.0",
     "next": "16.5.0",
     "pdf-parse": "^2.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-icons": "^5.5.0",
-    "tailwind-merge": "^3.4.0",
+    "react-icons": "5.7.0",
+    "tailwind-merge": "3.7.3",
     "tesseract.js": "7.0.0",
-    "tsx": "4.20.6",
-    "zod": "^4.1.12"
+    "tsx": "4.23.15",
+    "zod": "^4.1.12",
+    "@prisma/adapter-pg": "7.10.1",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@tailwindcss/postcss": "^4",
+    "@tailwindcss/postcss": "4.3.5",
     "@types/adm-zip": "0.5.8",
     "@types/bcryptjs": "^2.4.6",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
     "eslint-config-next": "16.5.0",
-    "prisma": "6.19.3",
-    "tailwindcss": "^4",
-    "typescript": "^5"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed-genovaai.ts"
+    "prisma": "7.10.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "@types/pg": "^8.15.6"
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",
     "effect": "3.22.1"
-  }
+  },
+  "type": "module"
 }

@@ -1,5 +1,5 @@
 import {AppError,tenant,lockTenant} from './core';
-import type {PrismaClient,Prisma} from '@/generated/prisma';
+import type {PrismaClient,Prisma} from '@/generated/prisma/client';
 import type {ProviderUsage} from './provider-usage';
 export const MAX_MODEL_CALLS=4;
 export const EXECUTION_MS=180000;

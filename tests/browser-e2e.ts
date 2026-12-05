@@ -1,6 +1,7 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import {chromium,expect,type Page} from '@playwright/test';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {hashPassword} from '../src/lib/auth-genovaai';
 import {processOne} from '../src/modules/v3/worker';
 import {randomUUID} from 'node:crypto';
@@ -9,7 +10,7 @@ import path from 'node:path';
 const base='http://localhost:8090';
 const ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_WORKER_DATABASE_URL||'';
 if(!ownerUrl.includes('127.0.0.1')||!workerUrl.includes('genova_v3_worker')||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Local isolated test only');
-const owner=new PrismaClient({datasourceUrl:ownerUrl}),worker=new PrismaClient({datasourceUrl:workerUrl});
+const owner=createPrismaClient(ownerUrl,4),worker=createPrismaClient(workerUrl,4);
 const id=randomUUID(),email='browser-'+id+'@example.invalid',password='Local-Only-'+id;
 const dir=path.resolve('test-results','v3-browser'),profile=path.join(dir,'profile-'+id);
 const exe=process.env.V3_CHROMIUM_PATH;

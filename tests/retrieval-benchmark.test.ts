@@ -1,15 +1,16 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {tenant} from '../src/modules/v3/core';
 import {compileSkill} from '../src/modules/v3/documents';
 import {retrieve} from '../src/modules/v3/agent';
 const ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_WORKER_DATABASE_URL||'';
 if(!((ownerUrl.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(ownerUrl).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(ownerUrl).pathname))))throw Error('Disposable database required');
-const owner=new PrismaClient({datasourceUrl:ownerUrl}),worker=new PrismaClient({datasourceUrl:workerUrl});
+const owner=createPrismaClient(ownerUrl,4),worker=createPrismaClient(workerUrl,4);
 const fixture=[
  ['Fact table','Fact tables store numeric measures and foreign keys to dimensions. The grain defines the measurement event.'],
  ['Dimension table','A dimension contains descriptive attributes used to group and filter facts.'],

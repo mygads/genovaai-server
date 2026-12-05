@@ -1,8 +1,9 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {generateAccessToken,hashPassword} from '../src/lib/auth-genovaai';
 import {seal} from '../src/modules/v3/provider';
@@ -12,7 +13,7 @@ const ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_W
 if(!((ownerUrl.includes('127.0.0.1'))||(process.env.GENOVA_DISPOSABLE_DB==='1'&&new URL(ownerUrl).hostname==='db'&&/^\/genova_v3_test_\d+$/.test(new URL(ownerUrl).pathname)))||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Disposable mock database required');
 function percentile(values:number[],p:number){return [...values].sort((a,b)=>a-b)[Math.ceil(values.length*p)-1];}
 test('10, 25 and 50 concurrent tenants, mock workload latency and tenant ownership',async()=>{
- const owner=new PrismaClient({datasourceUrl:ownerUrl}),workers=Array.from({length:4},()=>new PrismaClient({datasourceUrl:workerUrl})),suffix=randomUUID();
+ const owner=createPrismaClient(ownerUrl,4),workers=Array.from({length:4},()=>createPrismaClient(workerUrl,4)),suffix=randomUUID();
  try{
  const password=await hashPassword('Synthetic-Load-Only-123456'),actors:Array<{userId:string;sid:string;token:string}>=[];
  for(let i=0;i<50;i++){

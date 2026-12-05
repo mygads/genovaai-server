@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {AppError,hash,identity,tenant,session,limit,lockTenant,result,failure} from './core';
+import {AppError,hash,identity,tenant,session,limit,lockTenant,lockedTenant,result,failure} from './core';
 import {providerInput,normalizeBase,models,probe,seal,unseal} from './provider';
 import {detectDocument,MAX_UPLOAD} from './document-validation';
 import {signIn,refresh,signOut} from './auth';
@@ -177,16 +177,16 @@ export async function handle(req:Request,path:string[]){
         if(!resourceId&&method==='GET')return result(await tenant(userId,async tx=>{await session(tx,userId,id);return tx.v3Request.findMany({where:{userId,sessionId:id},select:requestSelect,orderBy:[{createdAt:'desc'},{id:'desc'}],...pagination(req,50,100)});}));
         if(!resourceId&&method==='POST'){
           const input=askInput.parse(await readJson(req)),inputHash=hash(JSON.stringify({sessionId:id,question:input.question,imageData:input.imageData||null,mode:input.mode}));
-          return result(await tenant(userId,async tx=>{
-            await lockTenant(tx,userId);const s=await session(tx,userId,id);
+          return result(await lockedTenant(userId,async tx=>{
+            // One scoped admission read instead of separate session, provider and queue queries.
+            const [s]=await tx.$queryRaw<Array<{knowledgeMode:string;knowledgeRevision:number;providerRevision:number|null;model:string|null;tested:boolean;pending:number}>>`SELECT s."knowledgeMode",s."knowledgeRevision",p.revision AS "providerRevision",p.model,(p."testedAt" IS NOT NULL) AS tested,(SELECT count(*)::int FROM "V3Job" j WHERE j."userId"=${userId} AND j.kind='agent' AND j.state IN ('queued','running')) AS pending FROM "V3Session" s LEFT JOIN "V3Provider" p ON p."userId"=s."userId" WHERE s.id=${id} AND s."userId"=${userId} AND s."archivedAt" IS NULL`;
+            if(!s)throw new AppError('SESSION_NOT_FOUND',404);
             const previous=await tx.v3Request.findUnique({where:{userId_idempotencyKey:{userId,idempotencyKey:input.idempotencyKey}},select:{...requestSelect,inputHash:true}});
             if(previous){if(previous.inputHash!==inputHash)throw new AppError('IDEMPOTENCY_CONFLICT',409);const {inputHash:_,...safe}=previous;return safe;}
             await limit(tx,userId,'agent_submit',20);
-            const p=await tx.v3Provider.findUnique({where:{userId}});
-            if(!p?.testedAt)throw new AppError('PROVIDER_NOT_CONFIGURED',409);
-            const pending=await tx.v3Job.count({where:{userId,kind:'agent',state:{in:['queued','running']}}});
-            if(pending>=5)throw new AppError('QUEUE_LIMIT',429);
-            const request=await tx.v3Request.create({data:{userId,sessionId:id,idempotencyKey:input.idempotencyKey,inputHash,question:input.question,imageData:input.imageData,mode:input.mode,knowledgeMode:s.knowledgeMode,knowledgeRevision:s.knowledgeRevision,providerRevision:p.revision,model:p.model},select:requestSelect});
+            if(!s.tested||s.providerRevision===null||s.model===null)throw new AppError('PROVIDER_NOT_CONFIGURED',409);
+            if(s.pending>=5)throw new AppError('QUEUE_LIMIT',429);
+            const request=await tx.v3Request.create({data:{userId,sessionId:id,idempotencyKey:input.idempotencyKey,inputHash,question:input.question,imageData:input.imageData,mode:input.mode,knowledgeMode:s.knowledgeMode,knowledgeRevision:s.knowledgeRevision,providerRevision:s.providerRevision,model:s.model},select:requestSelect});
             await tx.v3Job.create({data:{userId,sessionId:id,kind:'agent',resourceId:request.id}});return request;
           }),202);
         }

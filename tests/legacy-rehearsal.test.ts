@@ -1,9 +1,10 @@
+import {createPrismaClient} from '../src/lib/prisma-client';
 import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {PrismaClient} from '../src/generated/prisma';
+import {PrismaClient} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {tenant} from '../src/modules/v3/core';
 import {processOne} from '../src/modules/v3/worker';
@@ -11,7 +12,7 @@ const ownerUrl=process.env.MIGRATION_DATABASE_URL||'',workerUrl=process.env.V3_W
 const u=new URL(ownerUrl);
 if(!((u.hostname==='127.0.0.1'&&u.pathname==='/genova_v3')||(process.env.GENOVA_DISPOSABLE_DB==='1'&&u.hostname==='db'&&/^\/genova_v3_test_\d+$/.test(u.pathname)))||process.env.GENOVA_MOCK_PROVIDER!=='1')throw Error('Disposable mock database only');
 test('legacy rehearsal imports isolated extracted documents once, preserves legacy originals and does not copy provider or billing data',async()=>{
- const owner=new PrismaClient({datasourceUrl:ownerUrl}),worker=new PrismaClient({datasourceUrl:workerUrl}),suffix=randomUUID();
+ const owner=createPrismaClient(ownerUrl,4),worker=createPrismaClient(workerUrl,4),suffix=randomUUID();
  let userId='',otherId='';
  function run(apply=false){
   const p=spawnSync(process.execPath,['--import','tsx','scripts/legacy-rehearsal.ts',...(apply?['--apply']:[])],{encoding:'utf8',env:{...process.env,GENOVA_LEGACY_REHEARSAL:'1'},timeout:60000});
