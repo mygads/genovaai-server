@@ -15,3 +15,6 @@ A release ZIP and privacy statement are not Web Store approval. Publisher must v
 
 ## Verified follow-up 2026-12-05
 Linux regression 48/48 includes the migration rehearsal. The updated staging runtime 9aa12a8 passed promotion and 38/38 HTTP checks. Public privacy endpoint https://genova.genfity.my.id/privacy verified 200. Chrome V3.0.3 store candidate built, tested, and uploaded to a GitHub prerelease. No Web Store submission or production cutover occurred. The five-minute mock soak is documented in UAT-STAGING.md; latency and production-equivalent duration gates remain open.
+
+## Runtime upgrade follow-up
+Staging promoted ed3debd, compose e12d02e; Linux regression 48/48 and HTTP UAT 38/38. Node 26.14.0/Prisma 7.10.1/PostgreSQL 16.16 active. 300ms target passed in 10/25/50 short mock admission tests, not yet confirmed in a long production-equivalent run. Chrome candidate 3.0.4 published on GitHub. See UAT-STAGING.md for details.

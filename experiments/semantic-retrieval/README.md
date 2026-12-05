@@ -25,3 +25,6 @@ Omit --download for offline cached execution. Pinned public model revisions in s
 | E5-base multi-view | 63/84 | 77/84 | 0.8187 |
 | E5-base hybrid | 57/84 | 76/84 | 0.7726 |
 Observed Windows query p95: small 21ms, base 168ms; steady RSS small 499 MiB, base 639 MiB. Measurements are not isolated production benchmarks. Best recall@5 91.7%, below 95% target. Do not enable default runtime embeddings; further held-out evaluation, tenant-scoped indexing, and resource testing required.
+
+## Additional candidate: GTE multilingual base
+Run node benchmark-gte.mjs fixtures/bilingual-42.json --download from the isolated experiment directory. Pinned onnx-community/gte-multilingual-base revision 2edbf5e, q8, model-card retrieval prefix and mean pooling. Passage top1 46/84, recall@5 74/84, MRR@5 .6655; multi-view top1 50/84, recall@5 71/84, MRR@5 .6982. Windows p95 110ms and RSS 723 MiB. Best prior E5-base multi-view remains 77/84 (91.7%). No deployment or target-achievement claim.
