@@ -24,9 +24,10 @@ async function main(){
    const uiEnv={...env,NODE_ENV:'development',GENOVA_LOCAL_UI_FIXTURE:'1',GENOVA_WEB_ORIGIN:origin,GENOVA_UI_TEST_URL:origin};
    const probe=await fetch(origin+'/api/health',{signal:AbortSignal.timeout(1500)}).then(()=>true).catch(()=>false);if(probe)throw Error('UI fixture port already in use');
    const {spawn}=require('child_process');const log=fs.openSync('.genova-v3/admin-route-dev.log','w');
+   const fixtureConfig='tsconfig.admin-fixture.json';if(fs.existsSync(fixtureConfig))throw Error('Fixture tsconfig already exists');const config=JSON.parse(fs.readFileSync('tsconfig.json','utf8'));config.include=config.include.filter(x=>!x.startsWith('.next'));config.exclude=[...config.exclude,'.next','.next-admin-fixture'];fs.writeFileSync(fixtureConfig,JSON.stringify(config,null,2));
    const server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--port',String(port),'--hostname','127.0.0.1'],{env:uiEnv,stdio:['ignore',log,log],windowsHide:true});
    try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/api/health',{signal:AbortSignal.timeout(2500)});const j=await r.json();if(r.ok&&j.version==='3.0.5'){ready=true;break}}catch{}if(server.exitCode!==null)throw Error('UI fixture web exited');await sleep(1000)}if(!ready)throw Error('UI fixture web did not start');run('npx.cmd tsx tests/admin-routing-browser.ts',uiEnv);run('npx.cmd tsx tests/admin-guide-browser.ts',uiEnv);}
-   finally{if(server.pid&&server.exitCode===null)spawnSync('taskkill.exe',['/PID',String(server.pid),'/T','/F'],{stdio:'ignore'});fs.closeSync(log);}
+   finally{if(server.pid&&server.exitCode===null)spawnSync('taskkill.exe',['/PID',String(server.pid),'/T','/F'],{stdio:'ignore'});fs.closeSync(log);fs.rmSync(fixtureConfig,{force:true});}
   }
   run('npm.cmd run test:v3');
   run('npx.cmd tsx tests/retrieval-challenge.ts');

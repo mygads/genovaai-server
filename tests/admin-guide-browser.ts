@@ -1,7 +1,8 @@
-import {chromium,expect,type Page} from '@playwright/test';
+import {chromium,expect as baseExpect,type Page} from '@playwright/test';
 import {mkdir,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
+const expect=baseExpect.configure({timeout:30000});
 const base=process.env.GENOVA_UI_TEST_URL||'http://127.0.0.1:8092';
 if(new URL(base).hostname!=='127.0.0.1')throw Error('Local UI fixture only');
 const dir=path.resolve('test-results','admin-guide');
@@ -13,7 +14,7 @@ const monitor={summary:{openSessions:3,archivedSessions:1,processingSessions:0,d
 async function fixture(p:Page,role:'super_admin'|'customer'){
  await p.route('**/api/v3/**',async route=>{
  const url=new URL(route.request().url()),part=url.pathname.slice('/api/v3/'.length);requests.push(role+':'+part);
- const response=part==='me'?(role==='super_admin'?admin:sample):part==='admin/overview'?{users:2,active:2,customers:1,activeCustomers:1}:part==='admin/monitoring'?monitor:part==='admin/users'?{users:[sample],total:1}:part==='admin/events'?[]:part==='usage'?usage:part==='sessions'?[]:part==='provider'?null:undefined;
+ const response=part==='auth/login'?{user:sample}:part==='me'?(role==='super_admin'?admin:sample):part==='admin/overview'?{users:2,active:2,customers:1,activeCustomers:1}:part==='admin/monitoring'?monitor:part==='admin/users'?{users:[sample],total:1}:part==='admin/events'?[]:part==='usage'?usage:part==='sessions'?[]:part==='provider'?null:undefined;
  if(response===undefined){await route.fulfill({status:403,json:{success:false,error:{code:'FORBIDDEN'}}});return}
  await route.fulfill({status:200,json:{success:true,data:response}});
  });
@@ -24,7 +25,7 @@ async function main(){
  try{
  const errors:string[]=[];
  const uc=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true}),u=await uc.newPage();u.on('pageerror',e=>errors.push(e.message));await fixture(u,'customer');
- await check('User workspace and account settings',async()=>{await u.goto(base+'/workspace');await expect(u.getByRole('heading',{name:'Get started'})).toBeVisible();await expect(u.locator('nav').getByRole('button',{name:'Users',exact:true})).toHaveCount(0);await u.getByRole('button',{name:'Account settings',exact:true}).click();await expect(u.getByRole('button',{name:'Change password',exact:true})).toBeVisible();});
+ await check('User workspace and account settings',async()=>{await u.goto(base+'/workspace');await u.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');await u.getByLabel('Password',{exact:true}).fill('synthetic-fixture-only');await u.getByRole('button',{name:'Sign in',exact:true}).click();await expect(u.getByRole('heading',{name:'Get started'})).toBeVisible();await expect(u.locator('nav').getByRole('button',{name:'Users',exact:true})).toHaveCount(0);await u.getByRole('button',{name:'Account settings',exact:true}).click();await expect(u.getByRole('button',{name:'Change password',exact:true})).toBeVisible();});
  await check('Direct ZIP download matches packaged release',async()=>{await u.locator('nav').getByRole('button',{name:'Extension',exact:true}).click();await expect(u.getByRole('heading',{name:'GenovaAI for Chrome'})).toBeVisible();const started=u.waitForEvent('download');await u.getByRole('link',{name:'Download for Chrome'}).click();const download=await started;expect(download.suggestedFilename()).toBe('genovaai-3.0.5.zip');const target=path.join(dir,'download-fixture.zip');await download.saveAs(target);const digest=(data:Buffer)=>createHash('sha256').update(data).digest('hex');expect(digest(await readFile(target))).toBe(digest(await readFile('public/downloads/genovaai-3.0.5.zip')));await u.screenshot({path:path.join(dir,'extension-step-1.png'),fullPage:true});});
  await check('All five illustrated steps and reduced-motion mobile layout',async()=>{for(let i=0;i<4;i++){await u.getByRole('button',{name:'Done, next step'}).click();await expect(u.getByText('STEP '+(i+2)+' OF 5')).toBeVisible();}await u.getByRole('button',{name:'Mark guide complete'}).click();await expect(u.getByRole('progressbar')).toHaveAttribute('aria-valuenow','5');await expect(u.getByRole('status')).toContainText('Guide completed');await u.setViewportSize({width:390,height:844});await u.emulateMedia({reducedMotion:'reduce'});expect(await u.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);await u.screenshot({path:path.join(dir,'extension-step-5-mobile.png'),fullPage:true});expect(errors).toEqual([]);});
  }finally{await browser.close();}

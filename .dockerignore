@@ -14,3 +14,5 @@ AGENTS.md
 experiments/
 
 .next-admin-fixture/
+
+tsconfig.admin-fixture.json

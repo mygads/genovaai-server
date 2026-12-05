@@ -51,3 +51,5 @@ next-env.d.ts
 /private/
 
 .next-admin-fixture/
+
+tsconfig.admin-fixture.json
