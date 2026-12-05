@@ -32,14 +32,16 @@ export async function signIn(req:Request,body:unknown){
   throttle(hash('login:global'),120);throttle(hash('login:'+email));
   const user=await prisma.user.findUnique({where:{email},select:{id:true,email:true,name:true,role:true,isActive:true,password:true}});
   if(!user||!user.isActive||!(await comparePassword(input.password,user.password)))throw new AppError('INVALID_CREDENTIALS',401);
+  if(input.client==='extension'&&user.role!=='customer')throw new AppError('ADMIN_WEB_ONLY',403);
   await tenant(user.id,tx=>limit(tx,user.id,'auth_login',10));
   const sessionId=randomUUID();
-  const payload={userId:user.id,email:user.email,role:user.role,sessionId};
+  const payload={userId:user.id,email:user.email,role:user.role,sessionId,client:input.client};
   const accessToken=await generateAccessToken(payload),refreshToken=await generateRefreshToken(payload);
   await tenant(user.id,async tx=>{
     await lockTenant(tx,user.id);
-    const stillValid=await tx.user.findFirst({where:{id:user.id,isActive:true,password:user.password,role:user.role},select:{id:true}});
+    const stillValid=await tx.user.findFirst({where:{id:user.id,isActive:true,email:user.email,password:user.password,role:user.role},select:{id:true}});
     if(!stillValid)throw new AppError('INVALID_CREDENTIALS',401);
+    await tx.user.update({where:{id:user.id},data:{lastLoginAt:new Date(),lastSeenAt:new Date()}});
     await tx.userSession.create({data:{id:sessionId,userId:user.id,token:hashRefreshToken(refreshToken),expiresAt:new Date(Date.now()+7*86400000),userAgent:(req.headers.get('user-agent')||'').slice(0,500)}});
   });
   const safe={id:user.id,name:user.name,email:user.email,role:user.role};
@@ -56,10 +58,12 @@ export async function refresh(req:Request,body:unknown){
   if(!payload?.userId||!payload.sessionId)throw new AppError('UNAUTHORIZED',401);
   const user=await prisma.user.findFirst({where:{id:payload.userId,isActive:true},select:{email:true,role:true}});
   if(!user)throw new AppError('UNAUTHORIZED',401);
+  if(user.role!=='customer'&&(input.client!=='web'||payload.client!=='web'))throw new AppError('ADMIN_WEB_ONLY',403);
   const current={...payload,email:user.email,role:user.role};
   const accessToken=await generateAccessToken(current),refreshToken=await generateRefreshToken(current);
   const updated=await prisma.userSession.updateMany({where:{id:payload.sessionId,userId:payload.userId,isActive:true,token:hashRefreshToken(old),expiresAt:{gt:new Date()}},data:{token:hashRefreshToken(refreshToken),lastUsed:new Date()}});
   if(updated.count!==1)throw new AppError('UNAUTHORIZED',401);
+  await prisma.user.updateMany({where:{id:payload.userId,isActive:true},data:{lastSeenAt:new Date()}});
   if(input.client==='extension')return result({accessToken,refreshToken,expiresIn:900});
   return cookies(NextResponse.json({success:true,data:{}},{headers:{'Cache-Control':'no-store'}}),accessToken,refreshToken);
 }

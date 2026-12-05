@@ -18,15 +18,15 @@ const suffix=randomUUID(),password='Local-UAT-Only-12345';
 let adminId:string,superId:string,aId:string,bId:string,a:string,b:string,admin:string,superAdmin:string,sid:string;
 const provider={baseUrl:'https://mock.genova.invalid/v1',apiKey:'mock-test-key',model:'mock-study-model',vision:false};
 async function call(path:string,method='GET',body?:unknown,token?:string){
- const headers:Record<string,string>={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
+ const headers:Record<string,string>={'Content-Type':'application/json',origin:'http://localhost:8090'};if(token?.startsWith('web:')){headers.cookie='genova_access='+ token.slice(4);headers.origin=new URL('http://localhost:8090').origin;}else if(token)headers.Authorization='Bearer '+token;
  const res=await handle(new Request('http://localhost:8090/api/v3/'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),path.split('?')[0].split('/'));
- const json=await res.json();return {status:res.status,data:json.data,code:json.error?.code};
+ const json=await res.json();const cookie=res.headers.getSetCookie().find(x=>x.startsWith('genova_access='));if(cookie&&json.data)json.data.accessToken='web:'+cookie.split(';')[0].slice('genova_access='.length);return {status:res.status,data:json.data,code:json.error?.code};
 }
 function status(r:Awaited<ReturnType<typeof call>>,expected:number){assert.equal(r.status,expected,r.code);}
 before(async()=>{
  const hash=await hashPassword(password),users=await Promise.all(['super_admin','admin','customer','customer'].map((role,i)=>owner.user.create({data:{email:'ops'+i+'-'+suffix+'@example.invalid',name:'Ops '+i,password:hash,emailVerified:new Date(),role}})));
  [superId,adminId,aId,bId]=users.map(u=>u.id);
- const auth=await Promise.all(users.map(u=>call('auth/login','POST',{email:u.email,password,client:'extension'})));auth.forEach(r=>status(r,200));[superAdmin,admin,a,b]=auth.map(r=>r.data.accessToken);
+ const auth=await Promise.all(users.map(u=>call('auth/login','POST',{email:u.email,password,client:u.role==='customer'?'extension':'web'})));auth.forEach(r=>status(r,200));[superAdmin,admin,a,b]=auth.map(r=>r.data.accessToken);
  const s=await call('sessions','POST',{name:'Archive fixture'},a);status(s,201);sid=s.data.id;
 });
 after(async()=>{await owner.v3AdminEvent.deleteMany({where:{actorId:superId}});await owner.user.deleteMany({where:{email:{endsWith:suffix+'@example.invalid'}}});await Promise.all([owner.$disconnect(),worker.$disconnect(),prisma.$disconnect()]);});
@@ -88,7 +88,7 @@ test('cancelling a running request aborts its mock provider transport before del
 test('admin metadata is protected; disabling user revokes sessions and pending jobs',async()=>{
  status(await call('admin/users','GET',undefined,a),403);
  status(await call('admin/users','GET',undefined,admin),403);
- const rows=await call('admin/users?q='+encodeURIComponent(suffix),'GET',undefined,superAdmin);status(rows,200);assert.equal(rows.data.total,4);assert.ok(rows.data.users.every((u:Record<string,unknown>)=>!('password'in u)&&!('apiKeyCipher'in u)));
+ const rows=await call('admin/users?q='+encodeURIComponent(suffix),'GET',undefined,superAdmin);status(rows,200);assert.equal(rows.data.total,4);assert.ok(rows.data.users.every((u:Record<string,unknown>)=>typeof u.sessions==='number'&&typeof u.requests30d==='number'&&u.lastLoginAt));const customers=await call('admin/users?role=customer&sort=requests&q='+encodeURIComponent(suffix),'GET',undefined,superAdmin);status(customers,200);assert.equal(customers.data.total,2);assert.ok(customers.data.users.every((u:{role:string})=>u.role==='customer'));assert.ok(rows.data.users.every((u:Record<string,unknown>)=>!('password'in u)&&!('apiKeyCipher'in u)));
  status(await call('admin/overview','GET',undefined,admin),200);
  await assert.rejects(()=>tenant(aId,tx=>tx.$queryRaw`SELECT * FROM public.genova_queue_summary()`));
  status(await call('admin/users/'+superId+'/status','PATCH',{active:false},superAdmin),403);

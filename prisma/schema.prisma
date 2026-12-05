@@ -36,6 +36,8 @@ model User {
   
   // Account status
   isActive               Boolean   @default(true)
+  lastLoginAt            DateTime?
+  lastSeenAt             DateTime?
   
   // GenovaAI specific fields
   credits                Int       @default(0)
@@ -528,6 +530,7 @@ model V3Document {
   @@unique([userId,sessionId,id])
   @@unique([userId,sessionId,sha256])
   @@index([userId,sessionId,status])
+  @@index([userId,updatedAt],map:"V3Document_user_activity_idx")
 }
 
 model V3Section {
@@ -592,6 +595,7 @@ model V3Request {
   session V3Session @relation(fields:[userId,sessionId],references:[userId,id],onDelete:Cascade)
   @@unique([userId,idempotencyKey])
   @@index([userId,sessionId,createdAt])
+  @@index([userId,createdAt],map:"V3Request_user_activity_idx")
   @@index([finishedAt])
 }
 

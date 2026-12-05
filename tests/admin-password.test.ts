@@ -13,16 +13,16 @@ test('synthetic accounts: password reset authorization, reauthentication and rev
  const owner=createPrismaClient(url,4),suffix=randomUUID(),fixturePassword=randomUUID(),replacement=randomUUID();
  const origin=process.env.GENOVA_WEB_ORIGIN||'http://localhost:8090';
  async function api(path:string,method:string,data?:unknown,token?:string){
-  const headers:Record<string,string>={origin,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
+  const headers:Record<string,string>={origin,'Content-Type':'application/json'};if(token?.startsWith('web:')){headers.cookie='genova_access='+ token.slice(4);headers.origin=origin;}else if(token)headers.Authorization='Bearer '+token;
   const res=await handle(new Request(origin+'/api/v3/'+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data)}),path.split('/'));
-  return {status:res.status,...await res.json()};
+  const json=await res.json();const cookie=res.headers.getSetCookie().find(x=>x.startsWith('genova_access='));if(cookie&&json.data)json.data.accessToken='web:'+cookie.split(';')[0].slice('genova_access='.length);return {status:res.status,...json};
  }
  let superId='';
  try{
   const hashed=await hashPassword(fixturePassword);
   const fixtures=await Promise.all(['super_admin','admin','customer','super_admin'].map((role,i)=>owner.user.create({data:{email:'synthetic-reset-'+i+'-'+suffix+'@example.invalid',role,password:hashed}})));
   superId=fixtures[0].id;
-  const tokens=await Promise.all(fixtures.map(u=>api('auth/login','POST',{email:u.email,password:fixturePassword,client:'extension'})));
+  const tokens=await Promise.all(fixtures.map(u=>api('auth/login','POST',{email:u.email,password:fixturePassword,client:u.role==='customer'?'extension':'web'})));
   tokens.forEach(r=>assert.equal(r.status,200));
   const path='admin/users/'+fixtures[2].id+'/password',input={adminPassword:fixturePassword,newPassword:replacement};
   assert.equal((await api(path,'PATCH',input)).status,401);

@@ -5,7 +5,7 @@ import {detectDocument,MAX_UPLOAD} from './document-validation';
 import {signIn,refresh,signOut} from './auth';
 import {prisma} from '@/lib/prisma';
 import {archivedSessions,restoreSession,purgeSession,usage,pagination} from './lifecycle';
-import {adminOverview,adminUsers,adminEvents,changeAccountStatus} from './administration';
+import {adminOverview,adminUsers,adminEvents,changeAccountStatus,editAccount,deleteAccount} from './administration';
 import {boundedBytes} from './bounded-body';
 import {changePassword,resetAccountPassword} from './passwords';
 import {activity} from './activity';
@@ -41,6 +41,7 @@ export async function handle(req:Request,path:string[]){
       const data=await prisma.user.findUnique({where:{id:userId},select:{id:true,name:true,email:true,role:true}});
       return result(data);
     }
+    if(actor.role!=='customer'&&root!=='admin')throw new AppError('ADMIN_STUDY_FORBIDDEN',403);
     if(root==='usage'&&method==='GET')return result(await usage(userId));
     if(root==='provider'){
       if(!id&&method==='GET')return result(await tenant(userId,tx=>tx.v3Provider.findUnique({where:{userId},select:providerSelect})));
@@ -207,6 +208,8 @@ export async function handle(req:Request,path:string[]){
       if(id==='overview'&&method==='GET')return result(await adminOverview(actor));
       if(id==='users'&&method==='GET'&&!resource)return result(await adminUsers(actor,req));
       if(id==='events'&&method==='GET')return result(await adminEvents(actor,req));
+      if(id==='users'&&resource&&!resourceId&&method==='PATCH')return result(await editAccount(actor,resource,await readJson(req,4096)));
+      if(id==='users'&&resource&&!resourceId&&method==='DELETE')return result(await deleteAccount(actor,resource,await readJson(req,4096)));
       if(id==='users'&&resource&&resourceId==='password'&&method==='PATCH')return result(await resetAccountPassword(actor,resource,await readJson(req,4096)));
       if(id==='users'&&resource&&resourceId==='status'&&method==='PATCH')return result(await changeAccountStatus(actor,resource,await readJson(req,4096)));
     }

@@ -27,7 +27,7 @@ async function main(){
  });
  await check('Super admin reset modal requires administrator password and matching replacement',async()=>{
   const s=await owner.user.create({data:{email:adminEmail,name:'Synthetic super admin',role:'super_admin',password:await hashPassword(adminPassword)}});superId=s.id;
-  await login(a,adminEmail,adminPassword);await a.getByRole('button',{name:'Administration',exact:true}).click();await a.getByLabel('Search users').fill(email);await a.getByRole('button',{name:'Search',exact:true}).click();await a.getByRole('button',{name:'Reset password for '+email,exact:true}).click();
+  await login(a,adminEmail,adminPassword);await a.getByRole('button',{name:'Users',exact:true}).click();await a.getByLabel('Search users').fill(email);await a.getByRole('button',{name:'Search',exact:true}).click();await a.getByRole('button',{name:'Reset password for '+email,exact:true}).click();
   const modal=a.getByRole('alertdialog',{name:'Reset account password'});await expect(modal.getByRole('button',{name:'Reset password',exact:true})).toBeDisabled();await modal.getByLabel('Your super admin password').fill(adminPassword);await modal.getByLabel('New account password').fill(reset);await modal.getByLabel('Confirm account password').fill(reset);await modal.getByRole('button',{name:'Reset password',exact:true}).click();await expect(modal).toHaveCount(0);await expect(a.getByText('Password reset. Previous sessions revoked.')).toBeVisible();
  });
  await check('Previous browser session is revoked and replacement password works',async()=>{

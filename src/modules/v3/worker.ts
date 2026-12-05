@@ -95,7 +95,7 @@ async function executeAgent(client:PrismaClient,job:Job){
  const timer=setTimeout(()=>controller.abort(new AppError('REQUEST_DEADLINE_EXCEEDED',409)),Math.max(0,deadline.getTime()-Date.now()));
  let checking=false;
  const monitor=setInterval(()=>{if(checking||signal.aborted)return;checking=true;
-  void Promise.all([client.v3Job.findFirst({where:{id:job.id,state:'running',leaseToken:job.leaseToken,leaseUntil:{gt:new Date()}},select:{id:true}}),client.user.findFirst({where:{id:job.userId,isActive:true},select:{id:true}})])
+  void Promise.all([client.v3Job.findFirst({where:{id:job.id,state:'running',leaseToken:job.leaseToken,leaseUntil:{gt:new Date()}},select:{id:true}}),client.user.findFirst({where:{id:job.userId,isActive:true,role:'customer'},select:{id:true}})])
     .then(([j,u])=>{if(!j)controller.abort(new AppError('JOB_LEASE_LOST',409));else if(!u)controller.abort(new AppError('ACCOUNT_DISABLED',403));})
     .catch(()=>controller.abort(new AppError('WORKER_DATABASE_UNAVAILABLE',503,true))).finally(()=>checking=false);
  },1000);
@@ -108,7 +108,7 @@ export async function processOne(client:PrismaClient,kind:'agent'|'document'){
   const job=await claim(client,kind);if(!job)return false;
   try{
     if(job.attempts>3)throw new AppError('RETRY_BUDGET_EXHAUSTED',409);
-    const user=await client.user.findFirst({where:{id:job.userId,isActive:true},select:{id:true}});if(!user)throw new AppError('ACCOUNT_DISABLED',403);
+    const user=await client.user.findFirst({where:{id:job.userId,isActive:true,role:'customer'},select:{id:true}});if(!user)throw new AppError('ACCOUNT_DISABLED',403);
     if(kind==='document')await document(client,job);
     else await executeAgent(client,job);
   }catch(e){await fail(client,job,e);}

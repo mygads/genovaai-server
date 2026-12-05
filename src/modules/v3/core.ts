@@ -26,6 +26,7 @@ export async function identity(req:Request){
   }
   const user=await verifyActiveAccessToken(raw||cookie||'');
   if(!user)throw new AppError('UNAUTHORIZED',401);
+  if(user.role!=='customer'&&(raw||user.client!=='web'))throw new AppError('ADMIN_WEB_ONLY',403);
   return user;
 }
 export async function session(tx:Tx,userId:string,id:string){

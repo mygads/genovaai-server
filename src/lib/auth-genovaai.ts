@@ -23,6 +23,7 @@ export interface TokenPayload {
   email: string;
   role: string;
   sessionId: string;
+  client?: 'web'|'extension';
 }
 
 export function isAdminRole(role?: string | null): boolean {
@@ -88,7 +89,7 @@ export async function verifyActiveAccessToken(token: string): Promise<TokenPaylo
 
   if (!session) return null;
 
-  if(Date.now()-session.lastUsed.getTime()>60000)await prisma.userSession.updateMany({where:{id:tokenPayload.sessionId,isActive:true,lastUsed:{lt:new Date(Date.now()-60000)}},data:{lastUsed:new Date()}});
+  if(Date.now()-session.lastUsed.getTime()>60000){const updated=await prisma.userSession.updateMany({where:{id:tokenPayload.sessionId,isActive:true,lastUsed:{lt:new Date(Date.now()-60000)}},data:{lastUsed:new Date()}});if(updated.count)await prisma.user.updateMany({where:{id:tokenPayload.userId,isActive:true},data:{lastSeenAt:new Date()}});}
 
   return {...tokenPayload,role:session.user.role,email:session.user.email};
 }
