@@ -15,7 +15,7 @@ export async function adminUsers(actor:Actor,req:Request){
  requireSuper(actor);
  const params=new URL(req.url).searchParams,query=(params.get('q')||'').trim().slice(0,100),page=pagination(req,25,100);
  const role=z.enum(['all','customer']).parse(params.get('role')||'all');
- const status=z.enum(['all','active','disabled']).parse(params.get('status')||'all'),sort=z.enum(['newest','activity','login','sessions','requests']).parse(params.get('sort')||'newest');
+ const status=z.enum(['all','active','disabled']).parse(params.get('status')||'all'),sort=z.enum(['newest','activity','login','sessions','requests','storage','tokens']).parse(params.get('sort')||'newest');
  const rows=await tenant(actor.userId,tx=>tx.$queryRaw<Array<{data:unknown}>>`SELECT public.genova_admin_user_page(${query},${status},${sort},${role},${page.take}::int,${page.skip}::int) AS data`);
  return rows[0].data;
 }
@@ -92,4 +92,11 @@ export async function changeAccountStatus(actor:Actor,targetId:string,body:unkno
   await audit(tx,actor,targetId,input.active?'account_enabled':'account_disabled');
   return {...target,isActive:input.active};
  });
+}
+
+export async function adminMonitoring(actor:Actor,req:Request){
+ requireSuper(actor);
+ const params=new URL(req.url).searchParams, target=z.string().max(100).parse(params.get("userId")||""), state=z.enum(["all","open","archived","processing"]).parse(params.get("state")||"all"), page=pagination(req,15,50);
+ const [row]=await tenant(actor.userId,tx=>tx.$queryRaw<Array<{data:unknown}>>`SELECT public.genova_admin_monitor(${target},${state},${page.take}::int,${page.skip}::int) AS data`);
+ if(!row?.data)throw new AppError("ACCOUNT_NOT_FOUND",404);return row.data;
 }

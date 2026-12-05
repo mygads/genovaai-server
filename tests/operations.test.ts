@@ -85,6 +85,19 @@ test('cancelling a running request aborts its mock provider transport before del
   assert.equal(row.status,'cancelled');assert.equal(row.answer,null);assert.equal(row.imageData,null);assert.ok(performance.now()-start<4800,'Transport was not aborted promptly');
  }finally{delete process.env.GENOVA_MOCK_DELAY_MS;await work;}
 });
+test('admin monitoring exposes only scoped usage metadata and denies ordinary users',async()=>{
+ status(await call('admin/monitoring','GET',undefined,a),403);
+ status(await call('admin/monitoring','GET',undefined,admin),403);
+ await assert.rejects(()=>tenant(aId,tx=>tx.$queryRaw`SELECT public.genova_admin_monitor('', 'all', 1, 0)`));
+ status(await call('admin/monitoring?limit=0','GET',undefined,superAdmin),400);
+ status(await call('admin/monitoring?userId='+superId,'GET',undefined,superAdmin),404);
+ await tenant(aId,tx=>tx.v3Document.create({data:{userId:aId,sessionId:sid,name:'PRIVATE_FILE_LABEL',mime:'txt',size:7,sha256:'admin-metadata-fixture',original:Buffer.from('fixture'),status:'ready'}}));
+ const stats=await call('admin/monitoring?userId='+aId,'GET',undefined,superAdmin);status(stats,200);assert.equal(stats.data.summary.bytes,7);assert.equal(stats.data.summary.documents,1);assert.equal(stats.data.summary.openSessions,1);assert.equal(stats.data.total,1);assert.equal(stats.data.sessions[0].id,sid);assert.ok(stats.data.summary.modelCalls>=1);assert.ok(stats.data.summary.reportedTokens>=0);assert.equal(stats.data.sessions[0].userId,aId);
+ const text=JSON.stringify(stats.data);for(const secret of ['PRIVATE_FILE_LABEL','Practice question','Request fixture','apiKeyCipher','original','question','answer'])assert.ok(!text.includes(secret),secret);
+ const other=await call('admin/monitoring?userId='+bId,'GET',undefined,superAdmin);status(other,200);assert.equal(other.data.summary.bytes,0);assert.equal(other.data.total,0);
+ const archived=await call('admin/monitoring?userId='+aId+'&state=archived','GET',undefined,superAdmin);status(archived,200);assert.equal(archived.data.total,0);assert.equal(archived.data.summary.openSessions,1);
+ const list=await call('admin/users?role=customer&sort=storage&q='+encodeURIComponent(suffix),'GET',undefined,superAdmin);status(list,200);assert.equal(list.data.users[0].id,aId);assert.equal(list.data.users[0].bytes,7);assert.equal(list.data.users[0].documents,1);
+});
 test('admin metadata is protected; disabling user revokes sessions and pending jobs',async()=>{
  status(await call('admin/users','GET',undefined,a),403);
  status(await call('admin/users','GET',undefined,admin),403);

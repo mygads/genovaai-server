@@ -5,7 +5,7 @@ import {detectDocument,MAX_UPLOAD} from './document-validation';
 import {signIn,refresh,signOut} from './auth';
 import {prisma} from '@/lib/prisma';
 import {archivedSessions,restoreSession,purgeSession,usage,pagination} from './lifecycle';
-import {adminOverview,adminUsers,adminEvents,changeAccountStatus,editAccount,deleteAccount} from './administration';
+import {adminOverview,adminUsers,adminEvents,changeAccountStatus,editAccount,deleteAccount,adminMonitoring} from './administration';
 import {boundedBytes} from './bounded-body';
 import {changePassword,resetAccountPassword} from './passwords';
 import {activity} from './activity';
@@ -206,6 +206,7 @@ export async function handle(req:Request,path:string[]){
     }
     if(root==='admin'){
       if(id==='overview'&&method==='GET')return result(await adminOverview(actor));
+        if(id==='monitoring'&&method==='GET'&&!resource)return result(await adminMonitoring(actor,req));
       if(id==='users'&&method==='GET'&&!resource)return result(await adminUsers(actor,req));
       if(id==='events'&&method==='GET')return result(await adminEvents(actor,req));
       if(id==='users'&&resource&&!resourceId&&method==='PATCH')return result(await editAccount(actor,resource,await readJson(req,4096)));

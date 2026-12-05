@@ -19,6 +19,15 @@ async function main(){
   sql("CREATE ROLE genova_v3_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '"+runtime+"';CREATE ROLE genova_v3_worker LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '"+worker+"';");
   run('npm.cmd run prisma:migrate:deploy',{DATABASE_URL:env.MIGRATION_DATABASE_URL});
   sql('GRANT USAGE ON SCHEMA public TO genova_v3_runtime,genova_v3_worker;GRANT SELECT,INSERT,UPDATE,DELETE ON "User","UserSession","V3Provider","V3Session","V3Document","V3Section","V3Skill","V3Request","V3Job","V3RateLimit" TO genova_v3_runtime;GRANT SELECT,INSERT ON "V3AdminEvent" TO genova_v3_runtime;GRANT SELECT("id","isActive","role") ON "User" TO genova_v3_worker;GRANT SELECT,INSERT,UPDATE,DELETE ON "V3Provider","V3Session","V3Document","V3Section","V3Skill","V3Request","V3Job","V3RateLimit" TO genova_v3_worker;GRANT EXECUTE ON FUNCTION public.genova_queue_summary(), public.genova_execution_summary() TO genova_v3_runtime;GRANT EXECUTE ON FUNCTION public.genova_cleanup_operational() TO genova_v3_worker;');
+  if(process.argv.includes('--admin-browser')){
+   const port=8093,origin='http://127.0.0.1:'+port;
+   const uiEnv={...env,NODE_ENV:'development',GENOVA_LOCAL_UI_FIXTURE:'1',GENOVA_WEB_ORIGIN:origin,GENOVA_UI_TEST_URL:origin};
+   const probe=await fetch(origin+'/api/health',{signal:AbortSignal.timeout(1500)}).then(()=>true).catch(()=>false);if(probe)throw Error('UI fixture port already in use');
+   const {spawn}=require('child_process');const log=fs.openSync('.genova-v3/admin-route-dev.log','w');
+   const server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--port',String(port),'--hostname','127.0.0.1'],{env:uiEnv,stdio:['ignore',log,log],windowsHide:true});
+   try{let ready=false;for(let i=0;i<80;i++){try{const r=await fetch(origin+'/api/health',{signal:AbortSignal.timeout(2500)});const j=await r.json();if(r.ok&&j.version==='3.0.5'){ready=true;break}}catch{}if(server.exitCode!==null)throw Error('UI fixture web exited');await sleep(1000)}if(!ready)throw Error('UI fixture web did not start');run('npx.cmd tsx tests/admin-routing-browser.ts',uiEnv);run('npx.cmd tsx tests/admin-guide-browser.ts',uiEnv);}
+   finally{if(server.pid&&server.exitCode===null)spawnSync('taskkill.exe',['/PID',String(server.pid),'/T','/F'],{stdio:'ignore'});fs.closeSync(log);}
+  }
   run('npm.cmd run test:v3');
   run('npx.cmd tsx tests/retrieval-challenge.ts');
   // Keep soak independent of the actual user account and provider. Windows
