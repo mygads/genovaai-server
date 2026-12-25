@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     const tempSession = await prisma.userSession.create({
       data: {
         userId: user.id,
-        token: 'temp', // Temporary, will be updated
+        token: `pending-${crypto.randomUUID()}`, // Unique per login; replaced below
         deviceInfo,
         ipAddress: ip,
         userAgent,
