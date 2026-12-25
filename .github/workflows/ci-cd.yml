@@ -216,8 +216,8 @@ jobs:
             DATABASE_URL=\$(grep '^DATABASE_URL=' .env | cut -d= -f2- | tr -d '"\r')
             export DATABASE_URL
             docker run --rm --network genfity-network --add-host=host.docker.internal:host-gateway \
-              -e DATABASE_URL -v "\$PWD/prisma":/app/prisma:ro -w /app node:22-alpine \
-              sh -c 'npm install --silent --no-save prisma@6.19.0 >/dev/null 2>&1; npx prisma migrate deploy'
+              -e DATABASE_URL -v "\$PWD/prisma":/app/prisma:ro -v "\$PWD/prisma.config.ts":/app/prisma.config.ts:ro -w /app node:22-alpine \
+              sh -c 'npm install --silent --no-save prisma@7.10.1 dotenv >/dev/null 2>&1; npx prisma migrate deploy'
 
             if ! docker compose up -d --force-recreate; then
               echo "⚠️ docker compose up failed, retrying once..."
