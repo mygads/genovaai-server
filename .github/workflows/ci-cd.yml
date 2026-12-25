@@ -205,7 +205,7 @@ jobs:
 
             git remote set-url origin https://x-access-token:${GHCR_TOKEN}@github.com/mygads/genovaai-server.git
             git fetch origin production
-            git checkout -q -B production origin/production
+            git checkout -q -B production FETCH_HEAD
             git remote set-url origin https://github.com/mygads/genovaai-server.git
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u mygads --password-stdin
